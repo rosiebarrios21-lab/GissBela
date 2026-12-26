@@ -33,7 +33,7 @@ async function crearUsuario(admin) {
   return c
 }
 
-let marcaId, prodA, prodB, clienteId
+let marcaId, prodA, prodB, prodC, prodD, clienteId
 const ventas = []
 try {
   // Datos de prueba propios
@@ -145,6 +145,79 @@ try {
   const a3 = await comun.rpc("anular_venta", { p_venta_id: v2.data })
   check("no admin no puede anular", !!a3.error)
 
+  // --- tonos: stock por tono
+  const pc = await admin
+    .from("productos")
+    .insert({ nombre: "ZZ Labial C", marca_id: marcaId, precio_compra: 1000, precio_minorista: 20000, precio_mayorista: 15000, stock: 0 })
+    .select()
+    .single()
+  prodC = pc.data
+  const ts = await admin
+    .from("producto_tonos")
+    .insert([
+      { producto_id: prodC.id, nombre: "Nude", stock: 2, orden: 0 },
+      { producto_id: prodC.id, nombre: "Coral", stock: 0, orden: 1 },
+    ])
+    .select()
+  check("admin crea tonos", !ts.error && ts.data.length === 2, ts.error?.message)
+  const [nude, coral] = ts.data ?? []
+  const stockC = async () => (await svc.from("productos").select("stock").eq("id", prodC.id).single()).data.stock
+  const stockTono = async (id) => (await svc.from("producto_tonos").select("stock").eq("id", id).single()).data.stock
+  check("stock del producto = suma de tonos", (await stockC()) === 2)
+  const tonoRep = await admin.from("producto_tonos").insert({ producto_id: prodC.id, nombre: " nude " })
+  check("tono repetido rechazado", tonoRep.error?.code === "23505", tonoRep.error?.code)
+  const sinTono = await admin.rpc("registrar_venta", {
+    p_items: [{ producto_id: prodC.id, cantidad: 1, precio_unitario: 20000 }],
+    p_tipo_precio: "minorista", p_metodo_pago: "efectivo",
+  })
+  check("producto con tonos exige elegir tono", !!sinTono.error, sinTono.error?.message)
+  const tonoAjeno = await admin.rpc("registrar_venta", {
+    p_items: [{ producto_id: prodA.id, tono_id: nude.id, cantidad: 1, precio_unitario: 5000 }],
+    p_tipo_precio: "minorista", p_metodo_pago: "efectivo",
+  })
+  check("tono de otro producto rechazado", !!tonoAjeno.error, tonoAjeno.error?.message)
+  const vt = await admin.rpc("registrar_venta", {
+    p_items: [
+      { producto_id: prodC.id, tono_id: nude.id, cantidad: 3, precio_unitario: 20000 },
+      { producto_id: prodC.id, tono_id: coral.id, cantidad: 1, precio_unitario: 20000 },
+    ],
+    p_tipo_precio: "minorista", p_metodo_pago: "efectivo",
+  })
+  check("venta con dos tonos del mismo producto", typeof vt.data === "number", vt.error?.message)
+  ventas.push(vt.data)
+  const { data: vtItems } = await admin.from("venta_items").select("descripcion,tono_id,stock_descontado").eq("venta_id", vt.data)
+  const itNude = vtItems?.find((i) => i.tono_id === nude.id)
+  check("el comprobante lleva el tono", !!itNude && itNude.descripcion.endsWith("- Tono Nude"), itNude?.descripcion)
+  check("descuenta del tono lo disponible (Nude 2->0)", itNude?.stock_descontado === 2 && (await stockTono(nude.id)) === 0)
+  check("stock del producto sigue la suma (0)", (await stockC()) === 0)
+  const av = await admin.rpc("anular_venta", { p_venta_id: vt.data })
+  check("anular devuelve al tono (Nude 0->2, Coral 0)", !av.error && (await stockTono(nude.id)) === 2 && (await stockTono(coral.id)) === 0)
+  check("anular actualiza el stock del producto (2)", (await stockC()) === 2)
+  const anonTonos = await anon.from("producto_tonos").select("id, nombre, orden").eq("producto_id", prodC.id)
+  check("anonimo lee los nombres de los tonos", !anonTonos.error && anonTonos.data.length === 2, anonTonos.error?.message)
+  const anonStock = await anon.from("producto_tonos").select("stock").limit(1)
+  check("anonimo no lee el stock de los tonos", !!anonStock.error)
+  const comunTono = await comun.from("producto_tonos").insert({ producto_id: prodC.id, nombre: "Hack" })
+  check("no admin no crea tonos", !!comunTono.error)
+
+  // --- la marca comodin "Sin marca" no va al comprobante
+  const { data: sinMarca } = await svc.from("marcas").select("id").ilike("nombre", "sin marca").maybeSingle()
+  if (sinMarca) {
+    const pd = await svc
+      .from("productos")
+      .insert({ nombre: "ZZ Prod Sin Marca", marca_id: sinMarca.id, precio_compra: 1, precio_minorista: 1000, precio_mayorista: 900, stock: 0 })
+      .select()
+      .single()
+    prodD = pd.data
+    const vd = await admin.rpc("registrar_venta", {
+      p_items: [{ producto_id: prodD.id, cantidad: 1, precio_unitario: 1000 }],
+      p_tipo_precio: "minorista", p_metodo_pago: "efectivo",
+    })
+    ventas.push(vd.data)
+    const { data: itD } = await admin.from("venta_items").select("descripcion").eq("venta_id", vd.data).single()
+    check('comprobante sin "Sin marca"', itD?.descripcion === "ZZ Prod Sin Marca", itD?.descripcion)
+  }
+
   // --- borrar cliente conserva la venta
   const b1 = await admin.from("clientes").delete().eq("id", clienteId)
   const { data: v1b } = await admin.from("ventas").select("cliente_id,cliente_nombre").eq("id", v1.data).single()
@@ -153,7 +226,7 @@ try {
 } finally {
   if (ventas.length) await svc.from("ventas").delete().in("id", ventas.filter(Boolean))
   if (clienteId) await svc.from("clientes").delete().eq("id", clienteId)
-  if (prodA) await svc.from("productos").delete().in("id", [prodA.id, prodB.id])
+  if (prodA) await svc.from("productos").delete().in("id", [prodA.id, prodB.id, prodC?.id, prodD?.id].filter(Boolean))
   if (marcaId) await svc.from("marcas").delete().eq("id", marcaId)
   for (const id of usuarios) await svc.auth.admin.deleteUser(id)
   const quedan = await svc.from("productos").select("id", { count: "exact", head: true })

@@ -214,7 +214,10 @@ function useProductosCatalogo() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("*, marca:marcas(id, nombre)")
+        .select(
+          "*, marca:marcas(id, nombre), tonos:producto_tonos(id, nombre, stock, orden)"
+        )
+        .order("orden", { referencedTable: "producto_tonos" })
         .order("nombre")
       if (error) throw error
       return data as ProductoConMarca[]

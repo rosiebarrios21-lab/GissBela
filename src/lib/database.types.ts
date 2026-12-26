@@ -112,6 +112,45 @@ export type Database = {
         }
         Relationships: []
       }
+      producto_tonos: {
+        Row: {
+          actualizado_en: string
+          creado_en: string
+          id: number
+          nombre: string
+          orden: number
+          producto_id: number
+          stock: number
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_en?: string
+          creado_en?: string
+          id?: never
+          nombre: string
+          orden?: number
+          producto_id: number
+          stock?: number
+        }
+        Update: {
+          actualizado_en?: string
+          creado_en?: string
+          id?: never
+          nombre?: string
+          orden?: number
+          producto_id?: number
+          stock?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_tonos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       productos: {
         Row: {
           actualizado_en: string
@@ -181,6 +220,7 @@ export type Database = {
           producto_id: number | null
           stock_descontado: number
           subtotal: number | null
+          tono_id: number | null
           venta_id: number
         }
         ComputedFields: never
@@ -192,6 +232,7 @@ export type Database = {
           producto_id?: number | null
           stock_descontado?: number
           subtotal?: never
+          tono_id?: number | null
           venta_id: number
         }
         Update: {
@@ -202,6 +243,7 @@ export type Database = {
           producto_id?: number | null
           stock_descontado?: number
           subtotal?: never
+          tono_id?: number | null
           venta_id?: number
         }
         Relationships: [
@@ -210,6 +252,13 @@ export type Database = {
             columns: ["producto_id"]
             isOneToOne: false
             referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venta_items_tono_id_fkey"
+            columns: ["tono_id"]
+            isOneToOne: false
+            referencedRelation: "producto_tonos"
             referencedColumns: ["id"]
           },
           {

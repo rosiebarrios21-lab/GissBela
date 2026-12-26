@@ -24,9 +24,11 @@ import {
   useRegistrarVenta,
 } from "@/features/ventas/api"
 import {
+  claveItem,
   useCarrito,
   type ItemCarrito,
   type ProductoParaVenta,
+  type TonoParaVenta,
 } from "@/features/ventas/useCarrito"
 import { formatoGs, formatoMiles, mensajeDeError } from "@/lib/formato"
 import {
@@ -101,8 +103,9 @@ function BuscadorProductos({
   onAgregar,
 }: {
   tipoPrecio: TipoPrecio
-  enCarrito: Map<number, number>
-  onAgregar: (p: ProductoParaVenta) => void
+  /** Unidades en el carrito por linea (claveItem) */
+  enCarrito: Map<string, number>
+  onAgregar: (p: ProductoParaVenta, tono?: TonoParaVenta | null) => void
 }) {
   const [texto, setTexto] = React.useState("")
   const q = useDebounce(texto.trim())
@@ -115,15 +118,17 @@ function BuscadorProductos({
       const { data, error } = await supabase
         .from("productos")
         .select(
-          "id, nombre, foto_path, stock, precio_minorista, precio_mayorista, marca:marcas(nombre)"
+          "id, nombre, foto_path, stock, precio_minorista, precio_mayorista, marca:marcas(nombre), tonos:producto_tonos(id, nombre, stock, orden)"
         )
         .ilike("nombre", patron)
         .order("nombre")
+        .order("orden", { referencedTable: "producto_tonos" })
         .limit(15)
       if (error) throw error
-      return data.map(({ marca, ...p }) => ({
+      return data.map(({ marca, tonos, ...p }) => ({
         ...p,
         marca: marca?.nombre ?? null,
+        tonos: tonos.map(({ id, nombre, stock }) => ({ id, nombre, stock })),
       }))
     },
   })
@@ -155,11 +160,70 @@ function BuscadorProductos({
             </li>
           ) : (
             data.map((p) => {
-              const cantidad = enCarrito.get(p.id)
               const precio =
                 tipoPrecio === "mayorista"
                   ? p.precio_mayorista
                   : p.precio_minorista
+              const tonos = p.tonos ?? []
+              const info = (
+                <>
+                  <Miniatura path={p.foto_path} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {p.nombre}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {p.marca} · Stock {formatoMiles(p.stock)}
+                      {tonos.length > 0 && ` · ${tonos.length} tonos`}
+                    </span>
+                  </span>
+                  <span className="text-sm font-medium whitespace-nowrap tabular-nums">
+                    {formatoGs(precio)}
+                  </span>
+                </>
+              )
+              if (tonos.length > 0) {
+                // Con tonos: se agrega tocando el tono
+                return (
+                  <li key={p.id} className="flex flex-col gap-2 p-2">
+                    <div className="flex items-center gap-3">{info}</div>
+                    <div
+                      className="flex flex-wrap gap-1.5 pl-13"
+                      role="group"
+                      aria-label={`Tonos de ${p.nombre}`}
+                    >
+                      {tonos.map((t) => {
+                        const cant = enCarrito.get(
+                          claveItem({ producto: p, tono: t })
+                        )
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => onAgregar(p, t)}
+                            aria-label={`Agregar ${p.nombre}, tono ${t.nombre}`}
+                            className={cn(
+                              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-muted active:bg-muted",
+                              cant &&
+                                "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+                              t.stock === 0 && !cant && "text-muted-foreground"
+                            )}
+                          >
+                            {cant ? (
+                              <span className="font-semibold">{cant}×</span>
+                            ) : (
+                              <PlusIcon className="size-3" />
+                            )}
+                            {t.nombre}
+                            <span className="opacity-70">({t.stock})</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </li>
+                )
+              }
+              const cantidad = enCarrito.get(claveItem({ producto: p }))
               return (
                 <li key={p.id}>
                   <button
@@ -167,18 +231,7 @@ function BuscadorProductos({
                     onClick={() => onAgregar(p)}
                     className="flex w-full items-center gap-3 p-2 text-left transition-colors hover:bg-muted/60 active:bg-muted"
                   >
-                    <Miniatura path={p.foto_path} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-medium">
-                        {p.nombre}
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {p.marca} · Stock {formatoMiles(p.stock)}
-                      </span>
-                    </span>
-                    <span className="text-sm font-medium whitespace-nowrap tabular-nums">
-                      {formatoGs(precio)}
-                    </span>
+                    {info}
                     <span
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-full border",
@@ -225,8 +278,9 @@ function FilaItem({
   onRestaurar: () => void
   onQuitar: () => void
 }) {
-  const { producto: p, cantidad, precio, precioEditado } = item
-  const faltaStock = cantidad > p.stock
+  const { producto: p, tono, cantidad, precio, precioEditado } = item
+  const stock = tono ? tono.stock : p.stock
+  const faltaStock = cantidad > stock
   return (
     <li className="flex flex-col gap-3 py-3">
       <div className="flex items-start gap-3">
@@ -234,13 +288,14 @@ function FilaItem({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm leading-snug font-medium">{p.nombre}</span>
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {tono && <Badge variant="secondary">Tono {tono.nombre}</Badge>}
             {p.marca}
             {faltaStock && (
               <Badge
                 variant="destructive"
                 title="La venta se registra igual; el stock queda en 0"
               >
-                Stock: {formatoMiles(p.stock)}
+                Stock: {formatoMiles(stock)}
               </Badge>
             )}
           </span>
@@ -504,7 +559,7 @@ export function NuevaVentaPage() {
   }, [clienteParam, clientes, carrito, setParams])
 
   const enCarrito = React.useMemo(
-    () => new Map(c.items.map((i) => [i.producto.id, i.cantidad])),
+    () => new Map(c.items.map((i) => [claveItem(i), i.cantidad])),
     [c.items]
   )
 
@@ -546,6 +601,7 @@ export function NuevaVentaPage() {
       const id = await registrar.mutateAsync({
         items: c.items.map((i) => ({
           producto_id: i.producto.id,
+          tono_id: i.tono?.id ?? null,
           cantidad: i.cantidad,
           precio_unitario: i.precio,
         })),
@@ -643,13 +699,13 @@ export function NuevaVentaPage() {
               <ul className="divide-y">
                 {c.items.map((i) => (
                   <FilaItem
-                    key={i.producto.id}
+                    key={claveItem(i)}
                     item={i}
                     tipoPrecio={c.tipoPrecio}
-                    onCantidad={(n) => carrito.cantidad(i.producto.id, n)}
-                    onPrecio={(n) => carrito.precio(i.producto.id, n)}
-                    onRestaurar={() => carrito.restaurarPrecio(i.producto.id)}
-                    onQuitar={() => carrito.quitar(i.producto.id)}
+                    onCantidad={(n) => carrito.cantidad(claveItem(i), n)}
+                    onPrecio={(n) => carrito.precio(claveItem(i), n)}
+                    onRestaurar={() => carrito.restaurarPrecio(claveItem(i))}
+                    onQuitar={() => carrito.quitar(claveItem(i))}
                   />
                 ))}
               </ul>

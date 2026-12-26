@@ -16,12 +16,20 @@ type Props = Omit<
   onChange: (valor: number | null) => void
   /** Texto a la izquierda, por ejemplo "₲". */
   prefijo?: string
+  /** Clases del contenedor (para fijar el ancho). */
+  classNameGrupo?: string
 }
 
 /** Entero con separador de miles (150.000). Sin decimales ni negativos. */
-export function NumeroInput({ value, onChange, prefijo, ...props }: Props) {
+export function NumeroInput({
+  value,
+  onChange,
+  prefijo,
+  classNameGrupo,
+  ...props
+}: Props) {
   return (
-    <InputGroup>
+    <InputGroup className={classNameGrupo}>
       {prefijo && (
         <InputGroupAddon>
           <InputGroupText>{prefijo}</InputGroupText>

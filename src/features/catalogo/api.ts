@@ -29,6 +29,8 @@ export type ProductoCatalogo = {
   foto_path: string | null
   precio_minorista: number
   precio_mayorista: number
+  /** Nombres de los tonos, en orden (vacio = sin tonos) */
+  tonos: string[]
 }
 
 /** "Sin marca" es un comodin interno: en el catalogo no se muestra. */
@@ -43,13 +45,15 @@ export function useCatalogo() {
       const { data, error } = await supabaseCatalogo
         .from("productos")
         .select(
-          "id, nombre, descripcion, foto_path, precio_minorista, precio_mayorista, marca:marcas(nombre)"
+          "id, nombre, descripcion, foto_path, precio_minorista, precio_mayorista, marca:marcas(nombre), tonos:producto_tonos(nombre, orden)"
         )
         .order("nombre")
+        .order("orden", { referencedTable: "producto_tonos" })
       if (error) throw error
-      return data.map(({ marca, ...p }) => ({
+      return data.map(({ marca, tonos, ...p }) => ({
         ...p,
         marca: nombreMarca(marca?.nombre),
+        tonos: tonos.map((t) => t.nombre),
       }))
     },
     staleTime: 5 * 60 * 1000,

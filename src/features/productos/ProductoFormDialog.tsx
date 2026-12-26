@@ -1,9 +1,9 @@
 import * as React from "react"
-import { Controller, useForm, useWatch } from "react-hook-form"
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
-import { PlusIcon, TriangleAlertIcon } from "lucide-react"
+import { PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
 
 import { useMarcas } from "@/features/marcas/api"
 import { MarcaFormDialog } from "@/features/marcas/MarcaFormDialog"
@@ -88,6 +88,32 @@ const esquema = z.object({
   precio_minorista: entero("Ingresá el precio minorista"),
   precio_mayorista: entero("Ingresá el precio mayorista"),
   stock: entero("Ingresá el stock"),
+  tonos: z
+    .array(
+      z.object({
+        id: z.number().optional(),
+        nombre: z
+          .string()
+          .trim()
+          .min(1, "Escribí el tono")
+          .max(60, "Máximo 60 caracteres"),
+        stock: entero("Stock"),
+      })
+    )
+    .superRefine((tonos, ctx) => {
+      const vistos = new Map<string, number>()
+      tonos.forEach((t, i) => {
+        const clave = t.nombre.trim().toLowerCase()
+        if (!clave) return
+        if (vistos.has(clave))
+          ctx.addIssue({
+            code: "custom",
+            path: [i, "nombre"],
+            message: "Tono repetido",
+          })
+        else vistos.set(clave, i)
+      })
+    }),
 })
 
 type Entrada = z.input<typeof esquema>
@@ -101,6 +127,7 @@ const vacio: Entrada = {
   precio_minorista: null,
   precio_mayorista: null,
   stock: 0,
+  tonos: [],
 }
 
 type Props = {
@@ -159,9 +186,24 @@ function ProductoForm({
           precio_minorista: producto.precio_minorista,
           precio_mayorista: producto.precio_mayorista,
           stock: producto.stock,
+          tonos: [...(producto.tonos ?? [])]
+            .sort((a, b) => a.orden - b.orden)
+            .map((t) => ({ id: t.id, nombre: t.nombre, stock: t.stock })),
         }
       : vacio,
   })
+
+  const tonosCampo = useFieldArray({
+    control: form.control,
+    name: "tonos",
+    keyName: "clave",
+  })
+  const tonosActuales = useWatch({ control: form.control, name: "tonos" })
+  const conTonos = tonosCampo.fields.length > 0
+  const stockTonos = (tonosActuales ?? []).reduce(
+    (s, t) => s + (t?.stock ?? 0),
+    0
+  )
 
   const [compra, minorista, mayorista] = useWatch({
     control: form.control,
@@ -175,13 +217,15 @@ function ProductoForm({
   if (minorista !== null && mayorista !== null && mayorista > minorista)
     avisos.push("El precio mayorista es mayor al minorista.")
 
-  const onSubmit = form.handleSubmit(async (datos) => {
+  const onSubmit = form.handleSubmit(async ({ tonos, ...datos }) => {
     try {
       await guardar.mutateAsync({
         id: producto?.id,
         datos,
         foto,
         fotoAnterior: producto?.foto_path,
+        tonos,
+        tonosAnteriores: producto?.tonos ?? [],
       })
       toast.success(producto ? "Producto actualizado" : "Producto creado")
       onCerrar()
@@ -331,15 +375,97 @@ function ProductoForm({
                 <FieldLabel htmlFor="producto-stock">Stock</FieldLabel>
                 <NumeroInput
                   id="producto-stock"
-                  value={field.value}
+                  value={conTonos ? stockTonos : field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
+                  disabled={conTonos}
                   aria-invalid={fieldState.invalid}
                 />
-                <FieldError errors={[fieldState.error]} />
+                {conTonos ? (
+                  <FieldDescription>
+                    Suma del stock de los tonos.
+                  </FieldDescription>
+                ) : (
+                  <FieldError errors={[fieldState.error]} />
+                )}
               </Field>
             )}
           />
+
+          <Field>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel>Tonos</FieldLabel>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  tonosCampo.append(
+                    { nombre: "", stock: 0 },
+                    { focusName: `tonos.${tonosCampo.fields.length}.nombre` }
+                  )
+                }
+              >
+                <PlusIcon data-icon="inline-start" />
+                Agregar tono
+              </Button>
+            </div>
+            {conTonos ? (
+              <ul className="flex flex-col gap-2">
+                {tonosCampo.fields.map((t, i) => {
+                  const errNombre = errors.tonos?.[i]?.nombre
+                  const errStock = errors.tonos?.[i]?.stock
+                  return (
+                    <li key={t.clave} className="flex flex-col gap-1">
+                      <div className="flex items-start gap-2">
+                        <Input
+                          aria-label={`Nombre del tono ${i + 1}`}
+                          placeholder="Ej. Nude, Rojo 05..."
+                          autoComplete="off"
+                          maxLength={60}
+                          className="min-w-0 flex-1"
+                          aria-invalid={!!errNombre}
+                          {...form.register(`tonos.${i}.nombre`)}
+                        />
+                        <Controller
+                          control={form.control}
+                          name={`tonos.${i}.stock`}
+                          render={({ field }) => (
+                            <NumeroInput
+                              aria-label={`Stock del tono ${i + 1}`}
+                              placeholder="Stock"
+                              classNameGrupo="w-24 shrink-0"
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              aria-invalid={!!errStock}
+                            />
+                          )}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Quitar tono ${i + 1}`}
+                          onClick={() => tonosCampo.remove(i)}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </div>
+                      {(errNombre || errStock) && (
+                        <FieldError errors={[errNombre, errStock]} />
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <FieldDescription>
+                Si el producto viene en varios tonos (colores), agregalos con su
+                stock. Al vender vas a elegir el tono.
+              </FieldDescription>
+            )}
+          </Field>
 
           <Field data-invalid={!!errorFoto || undefined}>
             <FieldLabel htmlFor="producto-foto">Foto</FieldLabel>

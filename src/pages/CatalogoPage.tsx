@@ -1,6 +1,12 @@
 import * as React from "react"
 import { useSearchParams } from "react-router"
-import { MessageCircleIcon, PackageIcon, SearchIcon, XIcon } from "lucide-react"
+import {
+  MessageCircleIcon,
+  PackageIcon,
+  PaletteIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react"
 
 import { enlaceWhatsapp } from "@/features/clientes/whatsapp"
 import {
@@ -49,8 +55,9 @@ const normalizar = (t: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
 
-function mensajeConsulta(p: ProductoCatalogo) {
-  return `¡Hola! Quiero consultar por: ${p.nombre}\n${enlaceCatalogo(p.id)}`
+function mensajeConsulta(p: ProductoCatalogo, tono?: string | null) {
+  const que = tono ? `${p.nombre} (tono ${tono})` : p.nombre
+  return `¡Hola! Quiero consultar por: ${que}\n${enlaceCatalogo(p.id)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +100,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         (marca === TODAS || p.marca === marca) &&
         (!q ||
           normalizar(
-            `${p.nombre} ${p.marca ?? ""} ${p.descripcion ?? ""}`
+            `${p.nombre} ${p.marca ?? ""} ${p.descripcion ?? ""} ${p.tonos.join(" ")}`
           ).includes(q))
     )
     const porNombre = (a: ProductoCatalogo, b: ProductoCatalogo) =>
@@ -417,13 +424,15 @@ function Precios({
 
 function BotonConsultar({
   producto,
+  tono,
   className,
 }: {
   producto: ProductoCatalogo
+  tono?: string | null
   className?: string
 }) {
   const { whatsapp } = useConfiguracionActual()
-  const href = enlaceWhatsapp(whatsapp, mensajeConsulta(producto))
+  const href = enlaceWhatsapp(whatsapp, mensajeConsulta(producto, tono))
   if (!href) return null
   return (
     <Button asChild className={className}>
@@ -470,6 +479,13 @@ function TarjetaProducto({
               {producto.descripcion}
             </p>
           )}
+          {producto.tonos.length > 0 && (
+            <p className="flex items-center gap-1 text-xs font-medium text-foreground/80">
+              <PaletteIcon className="size-3.5 text-primary" />
+              {producto.tonos.length}{" "}
+              {producto.tonos.length === 1 ? "tono" : "tonos"}
+            </p>
+          )}
           <div className="mt-auto pt-2">
             <Precios producto={producto} />
           </div>
@@ -491,6 +507,13 @@ function DetalleProducto({
   const [ultimo, setUltimo] = React.useState(producto)
   if (producto && producto !== ultimo) setUltimo(producto)
   const p = producto ?? ultimo
+  const [tono, setTono] = React.useState<string | null>(null)
+  // Al abrir otro producto, se limpia el tono elegido
+  const [idTono, setIdTono] = React.useState(p?.id)
+  if (p?.id !== idTono) {
+    setIdTono(p?.id)
+    setTono(null)
+  }
 
   return (
     <Dialog open={!!producto} onOpenChange={(o) => !o && onCerrar()}>
@@ -511,10 +534,39 @@ function DetalleProducto({
                 {p.descripcion ||
                   "Consultanos por más detalles de este producto."}
               </DialogDescription>
+              {p.tonos.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    Tonos disponibles
+                  </p>
+                  <div
+                    className="flex flex-wrap gap-1.5"
+                    role="radiogroup"
+                    aria-label="Elegí un tono"
+                  >
+                    {p.tonos.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        role="radio"
+                        aria-checked={tono === t}
+                        onClick={() => setTono(tono === t ? null : t)}
+                        className={cn(
+                          "h-8 rounded-full border px-3 text-sm transition-colors hover:bg-muted",
+                          tono === t &&
+                            "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                        )}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="mt-auto rounded-lg bg-muted/60 p-3">
                 <Precios producto={p} grande />
               </div>
-              <BotonConsultar producto={p} className="w-full" />
+              <BotonConsultar producto={p} tono={tono} className="w-full" />
             </div>
           </div>
         )}

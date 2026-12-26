@@ -10,10 +10,16 @@ export type ProductoParaVenta = {
   stock: number
   precio_minorista: number
   precio_mayorista: number
+  /** Tonos del producto (vacio = sin tonos) */
+  tonos?: TonoParaVenta[]
 }
+
+export type TonoParaVenta = { id: number; nombre: string; stock: number }
 
 export type ItemCarrito = {
   producto: ProductoParaVenta
+  /** Tono elegido (solo productos con tonos) */
+  tono?: TonoParaVenta | null
   cantidad: number
   precio: number
   /** true si el precio se cambio a mano (no se pisa al cambiar minorista/mayorista) */
@@ -75,6 +81,10 @@ function leer(): Carrito {
   }
 }
 
+/** Identifica una linea del carrito: el mismo producto en otro tono es otra linea. */
+export const claveItem = (i: Pick<ItemCarrito, "producto" | "tono">) =>
+  `${i.producto.id}:${i.tono?.id ?? 0}`
+
 const precioLista = (p: ProductoParaVenta, tipo: TipoPrecio) =>
   tipo === "mayorista" ? p.precio_mayorista : p.precio_minorista
 
@@ -93,19 +103,21 @@ export function useCarrito() {
 
   const acciones = React.useMemo(
     () => ({
-      agregar(p: ProductoParaVenta) {
+      agregar(p: ProductoParaVenta, tono: TonoParaVenta | null = null) {
         setCarrito((c) => {
-          const existe = c.items.find((i) => i.producto.id === p.id)
+          const clave = claveItem({ producto: p, tono })
+          const existe = c.items.find((i) => claveItem(i) === clave)
           if (existe) {
             return {
               ...c,
               items: c.items.map((i) =>
-                i.producto.id === p.id ? { ...i, cantidad: i.cantidad + 1 } : i
+                claveItem(i) === clave ? { ...i, cantidad: i.cantidad + 1 } : i
               ),
             }
           }
           const item: ItemCarrito = {
             producto: p,
+            tono,
             cantidad: 1,
             precio: precioLista(p, c.tipoPrecio),
             precioEditado: false,
@@ -113,11 +125,11 @@ export function useCarrito() {
           return { ...c, items: [...c.items, item] }
         })
       },
-      cantidad(productoId: number, cantidad: number) {
+      cantidad(clave: string, cantidad: number) {
         setCarrito((c) => ({
           ...c,
           items: c.items.map((i) =>
-            i.producto.id === productoId
+            claveItem(i) === clave
               ? {
                   ...i,
                   cantidad: Math.max(
@@ -129,22 +141,22 @@ export function useCarrito() {
           ),
         }))
       },
-      precio(productoId: number, precio: number | null) {
+      precio(clave: string, precio: number | null) {
         setCarrito((c) => ({
           ...c,
           items: c.items.map((i) => {
-            if (i.producto.id !== productoId) return i
+            if (claveItem(i) !== clave) return i
             const lista = precioLista(i.producto, c.tipoPrecio)
             const nuevo = precio ?? 0
             return { ...i, precio: nuevo, precioEditado: nuevo !== lista }
           }),
         }))
       },
-      restaurarPrecio(productoId: number) {
+      restaurarPrecio(clave: string) {
         setCarrito((c) => ({
           ...c,
           items: c.items.map((i) =>
-            i.producto.id === productoId
+            claveItem(i) === clave
               ? {
                   ...i,
                   precio: precioLista(i.producto, c.tipoPrecio),
@@ -154,10 +166,10 @@ export function useCarrito() {
           ),
         }))
       },
-      quitar(productoId: number) {
+      quitar(clave: string) {
         setCarrito((c) => ({
           ...c,
-          items: c.items.filter((i) => i.producto.id !== productoId),
+          items: c.items.filter((i) => claveItem(i) !== clave),
         }))
       },
       tipoPrecio(tipo: TipoPrecio) {

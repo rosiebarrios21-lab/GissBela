@@ -157,6 +157,7 @@ export function useVenta(id: number) {
 
 export type ItemNuevaVenta = {
   producto_id: number
+  tono_id: number | null
   cantidad: number
   precio_unitario: number
 }

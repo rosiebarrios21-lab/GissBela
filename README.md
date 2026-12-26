@@ -112,7 +112,7 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - Las ventas no se pueden crear, editar ni borrar directamente desde la API: solo con esas dos funciones (ambas exigen ser administrador).
 - **Comprobante**: se genera en el navegador como **PDF** (A5, con varias páginas si hace falta) o **imagen PNG**. En el celular se abre el menú de compartir (WhatsApp, etc.); en la computadora se descarga. Es un comprobante interno, **no es factura legal**.
 - Los datos del negocio que salen en el comprobante (teléfono, Instagram, dirección, mensaje final) se editan en `src/features/ventas/negocio.ts`.
-- `npm run probar-ventas` corre 37 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
+- `npm run probar-ventas` corre 52 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
 
 ## Catálogo público
 
@@ -123,3 +123,9 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
   - *Datos del negocio*: WhatsApp (activa el botón **Consultar** y el botón flotante), Instagram, dirección y frase de portada. Se guardan en la tabla `configuracion` (una sola fila, de lectura pública y edición solo para admins) y también salen en el comprobante de venta.
   - *Fotos y descripciones*: todos los productos con su foto; filtros "Sin foto" / "Sin descripción" y barra de progreso. Al tocar uno se abre su formulario para cambiar foto, descripción, nombre o precios.
 - Para que el enlace funcione fuera de tu computadora la app tiene que estar publicada en internet.
+
+## Tonos
+
+- En el formulario de producto, **Tonos** permite cargar los colores con su stock (tabla `producto_tonos`). Si un producto tiene tonos, su stock es la suma de los tonos (lo mantiene un trigger en la base) y el campo Stock queda bloqueado.
+- En **Nueva venta**, los productos con tonos muestran un botón por tono: cada tono es una línea distinta del carrito. `registrar_venta` exige el tono, lo descuenta de su stock y lo agrega al comprobante ("… - Tono Nude"); `anular_venta` lo devuelve a ese tono.
+- En el **catálogo** se ven los nombres de los tonos (nunca su stock); al elegir uno, el mensaje de **Consultar** lo incluye.

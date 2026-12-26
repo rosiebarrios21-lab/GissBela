@@ -49,9 +49,20 @@ export type FiltrosProductos = {
   porPagina: number
 }
 
+export type TonoProducto = {
+  id: number
+  nombre: string
+  stock: number
+  orden: number
+}
+
 export type ProductoConMarca = Producto & {
   marca: { id: number; nombre: string } | null
+  tonos: TonoProducto[]
 }
+
+/** Tono tal como se edita en el formulario (id ausente = tono nuevo). */
+export type TonoEditado = { id?: number; nombre: string; stock: number }
 
 /**
  * Prepara un texto para usarlo dentro de un filtro or() de PostgREST:
@@ -72,7 +83,13 @@ export function useProductos(f: FiltrosProductos) {
 
       let q = supabase
         .from("productos")
-        .select("*, marca:marcas(id, nombre)", { count: "exact" })
+        .select(
+          "*, marca:marcas(id, nombre), tonos:producto_tonos(id, nombre, stock, orden)",
+          {
+            count: "exact",
+          }
+        )
+        .order("orden", { referencedTable: "producto_tonos" })
 
       // Condiciones "o" (se combinan entre si con "y")
       const grupos: string[] = []
@@ -196,25 +213,53 @@ export function useGuardarProducto() {
       datos,
       foto,
       fotoAnterior,
+      tonos,
+      tonosAnteriores = [],
     }: {
       id?: number
       datos: DatosProducto
       foto: CambioFoto
       fotoAnterior?: string | null
+      tonos: TonoEditado[]
+      tonosAnteriores?: TonoProducto[]
     }) => {
       let foto_path: string | null | undefined
       if (foto.tipo === "reemplazar") foto_path = await subirFoto(foto.archivo)
       if (foto.tipo === "quitar") foto_path = null
 
-      const fila = foto_path === undefined ? datos : { ...datos, foto_path }
-      const consulta = id
-        ? supabase.from("productos").update(fila).eq("id", id)
-        : supabase.from("productos").insert(fila)
-      const { error } = await consulta.select("id").single()
+      // Con tonos, el stock lo calcula la base (suma de los tonos)
+      const conTonos = tonos.length > 0
+      const base = conTonos
+        ? { ...datos, stock: tonos.reduce((s, t) => s + t.stock, 0) }
+        : datos
+      const fila = foto_path === undefined ? base : { ...base, foto_path }
 
-      if (error) {
+      let productoId = id
+      try {
+        if (id) {
+          // Primero los tonos: al quitarlos todos, el stock queda en el valor del formulario
+          await sincronizarTonos(id, tonos, tonosAnteriores)
+          const { error } = await supabase
+            .from("productos")
+            .update(conTonos ? { ...fila, stock: undefined } : fila)
+            .eq("id", id)
+            .select("id")
+            .single()
+          if (error) throw error
+        } else {
+          const { data, error } = await supabase
+            .from("productos")
+            .insert(fila)
+            .select("id")
+            .single()
+          if (error) throw error
+          productoId = data.id
+          await sincronizarTonos(productoId, tonos, [])
+        }
+      } catch (error) {
         // No dejar la foto nueva suelta si no se pudo guardar el producto.
-        if (foto.tipo === "reemplazar" && foto_path) await borrarFoto(foto_path)
+        if (foto.tipo === "reemplazar" && foto_path && !(productoId && !id))
+          await borrarFoto(foto_path)
         throw error
       }
       if (foto.tipo !== "mantener" && fotoAnterior)
@@ -225,6 +270,48 @@ export function useGuardarProducto() {
       qc.invalidateQueries({ queryKey: claveMarcas })
     },
   })
+}
+
+/** Borra los tonos quitados, actualiza los editados y crea los nuevos (en ese orden). */
+async function sincronizarTonos(
+  productoId: number,
+  tonos: TonoEditado[],
+  anteriores: TonoProducto[]
+) {
+  const quedan = new Set(tonos.flatMap((t) => (t.id ? [t.id] : [])))
+  const borrar = anteriores.filter((t) => !quedan.has(t.id)).map((t) => t.id)
+  if (borrar.length) {
+    const { error } = await supabase
+      .from("producto_tonos")
+      .delete()
+      .in("id", borrar)
+    if (error) throw error
+  }
+  for (const [orden, t] of tonos.entries()) {
+    if (!t.id) continue
+    const antes = anteriores.find((a) => a.id === t.id)
+    if (
+      antes &&
+      antes.nombre === t.nombre &&
+      antes.stock === t.stock &&
+      antes.orden === orden
+    )
+      continue
+    const { error } = await supabase
+      .from("producto_tonos")
+      .update({ nombre: t.nombre, stock: t.stock, orden })
+      .eq("id", t.id)
+    if (error) throw error
+  }
+  const nuevos = tonos.flatMap((t, orden) =>
+    t.id
+      ? []
+      : [{ producto_id: productoId, nombre: t.nombre, stock: t.stock, orden }]
+  )
+  if (nuevos.length) {
+    const { error } = await supabase.from("producto_tonos").insert(nuevos)
+    if (error) throw error
+  }
 }
 
 export function useEliminarProducto() {

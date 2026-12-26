@@ -154,6 +154,7 @@ export type Database = {
       productos: {
         Row: {
           actualizado_en: string
+          categoria: string | null
           creado_en: string
           descripcion: string | null
           foto_path: string | null
@@ -171,6 +172,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actualizado_en?: string
+          categoria?: string | null
           creado_en?: string
           descripcion?: string | null
           foto_path?: string | null
@@ -187,6 +189,7 @@ export type Database = {
         }
         Update: {
           actualizado_en?: string
+          categoria?: string | null
           creado_en?: string
           descripcion?: string | null
           foto_path?: string | null

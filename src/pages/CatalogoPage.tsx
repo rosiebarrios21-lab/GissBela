@@ -1,7 +1,12 @@
 import * as React from "react"
 import { useSearchParams } from "react-router"
 import {
+  CheckIcon,
+  LayoutGridIcon,
   MessageCircleIcon,
+  MinusIcon,
+  PlusIcon,
+  ShoppingCartIcon,
   PackageIcon,
   PaletteIcon,
   SearchIcon,
@@ -18,10 +23,14 @@ import {
   useConfiguracionActual,
   usuarioInstagram,
 } from "@/features/catalogo/configuracion"
+import { CarritoCatalogo } from "@/features/catalogo/CarritoCatalogo"
+import { usePedido } from "@/features/catalogo/usePedido"
+import { categorias } from "@/features/productos/categorias"
 import { negocio } from "@/features/ventas/negocio"
 import { formatoGs } from "@/lib/formato"
 import { urlFoto } from "@/lib/supabase"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -70,10 +79,31 @@ function mensajeConsulta(p: ProductoCatalogo, tono?: string | null) {
 export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
   const { data: productos, isPending, isError, refetch } = useCatalogo()
   const config = useConfiguracionActual()
+  const pedido = usePedido(productos)
+  // El carrito solo tiene sentido si hay WhatsApp para recibir el pedido
+  const conCarrito = !!enlaceWhatsapp(config.whatsapp)
+  const enCarrito = React.useMemo(() => {
+    const m = new Map<number, number>()
+    for (const i of pedido.items)
+      m.set(i.producto.id, (m.get(i.producto.id) ?? 0) + i.cantidad)
+    return m
+  }, [pedido.items])
+  function agregarAlCarrito(
+    p: ProductoCatalogo,
+    tono: string | null,
+    cantidad = 1
+  ) {
+    pedido.agregar(p.id, tono, cantidad)
+    toast.success("Agregado al carrito", {
+      description: tono ? `${p.nombre} · Tono ${tono}` : p.nombre,
+      duration: 1800,
+    })
+  }
   const instagram = usuarioInstagram(config.instagram)
   const [params, setParams] = useSearchParams()
   const [texto, setTexto] = React.useState("")
   const [marca, setMarca] = React.useState(TODAS)
+  const [categoria, setCategoria] = React.useState<string | null>(null)
   const [orden, setOrden] = React.useState<Orden>("nombre")
 
   React.useEffect(() => {
@@ -98,6 +128,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
     const lista = (productos ?? []).filter(
       (p) =>
         (marca === TODAS || p.marca === marca) &&
+        (!categoria || p.categoria === categoria) &&
         (!q ||
           normalizar(
             `${p.nombre} ${p.marca ?? ""} ${p.descripcion ?? ""} ${p.tonos.join(" ")}`
@@ -116,7 +147,20 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         )
       return porNombre(a, b)
     })
-  }, [productos, texto, marca, orden])
+  }, [productos, texto, marca, categoria, orden])
+
+  // Solo las categorias que tienen productos
+  const categoriasConProductos = React.useMemo(
+    () =>
+      categorias
+        .map((c) => ({
+          ...c,
+          cantidad: (productos ?? []).filter((p) => p.categoria === c.valor)
+            .length,
+        }))
+        .filter((c) => c.cantidad > 0),
+    [productos]
+  )
 
   const idAbierto = Number(params.get("p")) || null
   const abierto = productos?.find((p) => p.id === idAbierto) ?? null
@@ -131,7 +175,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
       { replace: !id, preventScrollReset: true }
     )
 
-  const hayFiltros = texto.trim() !== "" || marca !== TODAS
+  const hayFiltros = texto.trim() !== "" || marca !== TODAS || !!categoria
   const whatsappGeneral = enlaceWhatsapp(
     config.whatsapp,
     `¡Hola! Vi el catálogo de ${negocio.nombre} y quiero hacer una consulta.`
@@ -188,6 +232,59 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         </div>
       </header>
 
+      {/* Categorias: fila de iconos que se desliza de costado */}
+      {categoriasConProductos.length > 0 && (
+        <nav
+          aria-label="Categorías"
+          className="mx-auto max-w-6xl [scrollbar-width:none] overflow-x-auto px-4 pt-5 pb-3 [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="flex w-max gap-3 sm:gap-5">
+            {[
+              {
+                valor: null,
+                nombre: "Todo",
+                icono: LayoutGridIcon,
+                cantidad: productos?.length ?? 0,
+              },
+              ...categoriasConProductos,
+            ].map((c) => {
+              const activa = categoria === c.valor
+              return (
+                <li key={c.valor ?? "todo"}>
+                  <button
+                    type="button"
+                    onClick={() => setCategoria(c.valor)}
+                    aria-pressed={activa}
+                    className="group flex w-18 flex-col items-center gap-1.5 text-center outline-none"
+                  >
+                    <span
+                      className={cn(
+                        "grid size-15 place-items-center rounded-full border-2 bg-card shadow-sm transition-all group-hover:border-primary/50 group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                        activa
+                          ? "border-primary bg-primary text-primary-foreground shadow-md"
+                          : "border-primary/15 text-primary"
+                      )}
+                    >
+                      <c.icono className="size-6" />
+                    </span>
+                    <span
+                      className={cn(
+                        "text-xs leading-tight",
+                        activa
+                          ? "font-semibold text-primary"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {c.nombre}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      )}
+
       {/* Filtros */}
       <div
         className={cn(
@@ -234,7 +331,8 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
       <div
         className={cn(
           "mx-auto max-w-6xl px-4 pt-5",
-          enPanel ? "pb-6" : "pb-24"
+          // Lugar para la barra flotante "Ver carrito"
+          enPanel ? (pedido.unidades > 0 ? "pb-24" : "pb-6") : "pb-28"
         )}
       >
         {isError ? (
@@ -261,6 +359,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
                   onClick={() => {
                     setTexto("")
                     setMarca(TODAS)
+                    setCategoria(null)
                   }}
                 >
                   <XIcon data-icon="inline-start" />
@@ -289,6 +388,9 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
                       <TarjetaProducto
                         producto={p}
                         onAbrir={() => abrir(p.id)}
+                        conCarrito={conCarrito}
+                        enCarrito={enCarrito.get(p.id) ?? 0}
+                        onAgregar={() => agregarAlCarrito(p, null)}
                       />
                     </li>
                   ))}
@@ -329,7 +431,15 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         </footer>
       )}
 
-      {!enPanel && whatsappGeneral && (
+      {conCarrito && (
+        <CarritoCatalogo
+          pedido={pedido}
+          whatsapp={config.whatsapp}
+          enPanel={enPanel}
+        />
+      )}
+
+      {!enPanel && whatsappGeneral && pedido.unidades === 0 && (
         <a
           href={whatsappGeneral}
           target="_blank"
@@ -341,7 +451,15 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         </a>
       )}
 
-      <DetalleProducto producto={abierto} onCerrar={() => abrir(null)} />
+      <DetalleProducto
+        producto={abierto}
+        onCerrar={() => abrir(null)}
+        conCarrito={conCarrito}
+        onAgregar={(p, tono, cantidad) => {
+          agregarAlCarrito(p, tono, cantidad)
+          abrir(null)
+        }}
+      />
     </div>
   )
 }
@@ -425,17 +543,19 @@ function Precios({
 function BotonConsultar({
   producto,
   tono,
+  variante = "default",
   className,
 }: {
   producto: ProductoCatalogo
   tono?: string | null
+  variante?: "default" | "outline"
   className?: string
 }) {
   const { whatsapp } = useConfiguracionActual()
   const href = enlaceWhatsapp(whatsapp, mensajeConsulta(producto, tono))
   if (!href) return null
   return (
-    <Button asChild className={className}>
+    <Button asChild variant={variante} className={className}>
       <a
         href={href}
         target="_blank"
@@ -452,10 +572,17 @@ function BotonConsultar({
 function TarjetaProducto({
   producto,
   onAbrir,
+  conCarrito,
+  enCarrito,
+  onAgregar,
 }: {
   producto: ProductoCatalogo
   onAbrir: () => void
+  conCarrito: boolean
+  enCarrito: number
+  onAgregar: () => void
 }) {
+  const conTonos = producto.tonos.length > 0
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md">
       <button
@@ -491,7 +618,32 @@ function TarjetaProducto({
           </div>
         </div>
       </button>
-      <BotonConsultar producto={producto} className="mx-3 mb-3" />
+      {conCarrito ? (
+        <Button
+          variant={enCarrito ? "outline" : "default"}
+          className={cn(
+            "mx-3 mb-3",
+            enCarrito && "border-primary text-primary"
+          )}
+          // Con tonos, se elige el tono en el detalle
+          onClick={conTonos ? onAbrir : onAgregar}
+        >
+          {enCarrito ? (
+            <CheckIcon data-icon="inline-start" />
+          ) : (
+            <ShoppingCartIcon data-icon="inline-start" />
+          )}
+          {conTonos
+            ? enCarrito
+              ? `En carrito (${enCarrito})`
+              : "Elegir tono"
+            : enCarrito
+              ? `En carrito (${enCarrito})`
+              : "Agregar"}
+        </Button>
+      ) : (
+        <BotonConsultar producto={producto} className="mx-3 mb-3" />
+      )}
     </article>
   )
 }
@@ -499,10 +651,19 @@ function TarjetaProducto({
 function DetalleProducto({
   producto,
   onCerrar,
+  conCarrito,
+  onAgregar,
 }: {
   producto: ProductoCatalogo | null
   onCerrar: () => void
+  conCarrito: boolean
+  onAgregar: (
+    p: ProductoCatalogo,
+    tono: string | null,
+    cantidad: number
+  ) => void
 }) {
+  const [cantidad, setCantidad] = React.useState(1)
   // Mantiene el ultimo producto mientras se cierra el dialogo (animacion)
   const [ultimo, setUltimo] = React.useState(producto)
   if (producto && producto !== ultimo) setUltimo(producto)
@@ -513,7 +674,9 @@ function DetalleProducto({
   if (p?.id !== idTono) {
     setIdTono(p?.id)
     setTono(null)
+    setCantidad(1)
   }
+  const faltaTono = !!p && p.tonos.length > 0 && !tono
 
   return (
     <Dialog open={!!producto} onOpenChange={(o) => !o && onCerrar()}>
@@ -566,7 +729,60 @@ function DetalleProducto({
               <div className="mt-auto rounded-lg bg-muted/60 p-3">
                 <Precios producto={p} grande />
               </div>
-              <BotonConsultar producto={p} tono={tono} className="w-full" />
+              {conCarrito ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <div
+                      className="flex items-center rounded-lg border"
+                      role="group"
+                      aria-label="Cantidad"
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Restar uno"
+                        disabled={cantidad <= 1}
+                        onClick={() => setCantidad((c) => c - 1)}
+                      >
+                        <MinusIcon />
+                      </Button>
+                      <span className="w-8 text-center font-semibold tabular-nums">
+                        {cantidad}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Sumar uno"
+                        disabled={cantidad >= 99}
+                        onClick={() => setCantidad((c) => c + 1)}
+                      >
+                        <PlusIcon />
+                      </Button>
+                    </div>
+                    <Button
+                      className="flex-1"
+                      disabled={faltaTono}
+                      onClick={() => onAgregar(p, tono, cantidad)}
+                    >
+                      <ShoppingCartIcon data-icon="inline-start" />
+                      Agregar al carrito
+                    </Button>
+                  </div>
+                  {faltaTono && (
+                    <p className="text-center text-xs text-muted-foreground">
+                      Elegí un tono para agregarlo.
+                    </p>
+                  )}
+                  <BotonConsultar
+                    producto={p}
+                    tono={tono}
+                    variante="outline"
+                    className="w-full"
+                  />
+                </div>
+              ) : (
+                <BotonConsultar producto={p} tono={tono} className="w-full" />
+              )}
             </div>
           </div>
         )}

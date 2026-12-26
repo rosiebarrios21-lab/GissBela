@@ -129,3 +129,9 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - En el formulario de producto, **Tonos** permite cargar los colores con su stock (tabla `producto_tonos`). Si un producto tiene tonos, su stock es la suma de los tonos (lo mantiene un trigger en la base) y el campo Stock queda bloqueado.
 - En **Nueva venta**, los productos con tonos muestran un botón por tono: cada tono es una línea distinta del carrito. `registrar_venta` exige el tono, lo descuenta de su stock y lo agrega al comprobante ("… - Tono Nude"); `anular_venta` lo devuelve a ese tono.
 - En el **catálogo** se ven los nombres de los tonos (nunca su stock); al elegir uno, el mensaje de **Consultar** lo incluye.
+
+## Catálogo: categorías, carrito y vista previa
+
+- **Categorías**: cada producto tiene una categoría opcional (Labios, Ojos y cejas, Rostro, Skincare, Protección solar, Cabello, Cuerpo, Accesorios), que se elige en el formulario. El catálogo muestra una fila de íconos para filtrar; solo aparecen las categorías con productos. La lista está en `src/features/productos/categorias.ts` y en el check de la columna `productos.categoria`.
+- **Carrito de compra**: si hay WhatsApp configurado, el cliente agrega productos (y tonos) al carrito, que se guarda en su teléfono (`localStorage`), y lo envía en **un solo mensaje** con cantidades, subtotales y total minorista. Sin WhatsApp, el catálogo no muestra el carrito.
+- **Vista previa del enlace**: `index.html` trae las etiquetas `og:*` con la imagen `public/og-catalogo.png`. WhatsApp e Instagram necesitan direcciones completas: al publicar, poné `VITE_SITIO_URL` (por ejemplo `https://gissbela.com`) en el `.env` y volvé a compilar. En local esas etiquetas se omiten.

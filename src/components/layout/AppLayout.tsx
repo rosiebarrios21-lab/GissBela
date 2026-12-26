@@ -1,3 +1,4 @@
+import * as React from "react"
 import { NavLink, Outlet, useLocation } from "react-router"
 import {
   ChevronsUpDownIcon,
@@ -212,6 +213,13 @@ export function AppLayout() {
   const actual = navegacion.find((n) => location.pathname.startsWith(n.ruta))
   const titulo =
     location.pathname === "/ventas/nueva" ? "Nueva venta" : actual?.titulo
+
+  // El index.html trae el titulo del catalogo (para la vista previa del enlace)
+  React.useEffect(() => {
+    document.title = titulo
+      ? `${titulo} · GissBela`
+      : "GissBela · Administración"
+  }, [titulo])
 
   return (
     <SidebarProvider>

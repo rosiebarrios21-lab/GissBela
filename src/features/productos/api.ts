@@ -198,6 +198,7 @@ export type DatosProducto = {
   precio_minorista: number
   precio_mayorista: number
   stock: number
+  categoria: string | null
 }
 
 export type CambioFoto =

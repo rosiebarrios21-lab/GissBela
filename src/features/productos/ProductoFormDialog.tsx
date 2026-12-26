@@ -14,6 +14,7 @@ import {
 } from "@/features/productos/api"
 import { FotoInput } from "@/features/productos/FotoInput"
 import { NumeroInput } from "@/features/productos/NumeroInput"
+import { categorias, valoresCategoria } from "@/features/productos/categorias"
 import { mensajeDeError } from "@/lib/formato"
 import { urlFoto } from "@/lib/supabase"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -43,6 +44,13 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -88,6 +96,7 @@ const esquema = z.object({
   precio_minorista: entero("Ingresá el precio minorista"),
   precio_mayorista: entero("Ingresá el precio mayorista"),
   stock: entero("Ingresá el stock"),
+  categoria: z.enum(valoresCategoria).nullable(),
   tonos: z
     .array(
       z.object({
@@ -127,6 +136,7 @@ const vacio: Entrada = {
   precio_minorista: null,
   precio_mayorista: null,
   stock: 0,
+  categoria: null,
   tonos: [],
 }
 
@@ -186,6 +196,11 @@ function ProductoForm({
           precio_minorista: producto.precio_minorista,
           precio_mayorista: producto.precio_mayorista,
           stock: producto.stock,
+          categoria: (valoresCategoria as readonly string[]).includes(
+            producto.categoria ?? ""
+          )
+            ? (producto.categoria as (typeof valoresCategoria)[number])
+            : null,
           tonos: [...(producto.tonos ?? [])]
             .sort((a, b) => a.orden - b.orden)
             .map((t) => ({ id: t.id, nombre: t.nombre, stock: t.stock })),
@@ -310,6 +325,38 @@ function ProductoForm({
                 </Field>
               )
             }}
+          />
+
+          <Controller
+            control={form.control}
+            name="categoria"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="producto-categoria">Categoría</FieldLabel>
+                <Select
+                  value={field.value ?? "ninguna"}
+                  onValueChange={(v) =>
+                    field.onChange(v === "ninguna" ? null : v)
+                  }
+                >
+                  <SelectTrigger id="producto-categoria" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ninguna">Sin categoría</SelectItem>
+                    {categorias.map((c) => (
+                      <SelectItem key={c.valor} value={c.valor}>
+                        <c.icono />
+                        {c.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  Sirve para filtrar el catálogo por tipo de producto.
+                </FieldDescription>
+              </Field>
+            )}
           />
 
           <Field data-invalid={!!errors.descripcion || undefined}>

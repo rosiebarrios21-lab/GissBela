@@ -15,3 +15,6 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# netlify (sitio vinculado en esta computadora)
+.netlify/

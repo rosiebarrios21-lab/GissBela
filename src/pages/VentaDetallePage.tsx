@@ -25,10 +25,12 @@ import {
 import {
   compartirArchivo,
   descargar,
+  contactoComprobante,
   generarImagen,
   generarPdf,
   nombreArchivo,
 } from "@/features/ventas/comprobante"
+import { useConfiguracionActual } from "@/features/catalogo/configuracion"
 import { negocio } from "@/features/ventas/negocio"
 import {
   formatoFecha,
@@ -58,14 +60,14 @@ function textoResumen(v: VentaCompleta) {
 }
 
 /** Vista previa: la misma imagen que se comparte. */
-function useVistaPrevia(v: VentaCompleta | undefined) {
+function useVistaPrevia(v: VentaCompleta | undefined, contacto: string) {
   const [url, setUrl] = React.useState<string | null>(null)
-  const firma = v ? `${v.id}-${v.estado}` : null
+  const firma = v ? `${v.id}-${v.estado}-${contacto}` : null
   React.useEffect(() => {
     if (!v) return
     let activo = true
     let creada: string | null = null
-    generarImagen(v)
+    generarImagen(v, contacto)
       .then((blob) => {
         if (!activo) return
         creada = URL.createObjectURL(blob)
@@ -76,7 +78,7 @@ function useVistaPrevia(v: VentaCompleta | undefined) {
       activo = false
       if (creada) URL.revokeObjectURL(creada)
     }
-    // Se regenera solo si cambia la venta o su estado.
+    // Se regenera solo si cambia la venta, su estado o los datos de contacto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firma])
   return url
@@ -88,13 +90,14 @@ export function VentaDetallePage() {
   const recienCreada = params.get("nueva") === "1"
   const { data: v, isPending, error } = useVenta(id)
   const anular = useAnularVenta()
-  const vistaPrevia = useVistaPrevia(v)
+  const contacto = contactoComprobante(useConfiguracionActual())
+  const vistaPrevia = useVistaPrevia(v, contacto)
   const [generando, setGenerando] = React.useState<"pdf" | "png" | null>(null)
   const [confirmarAnular, setConfirmarAnular] = React.useState(false)
 
   async function obtener(tipo: "pdf" | "png") {
     if (!v) throw new Error("Venta no cargada")
-    return tipo === "pdf" ? generarPdf(v) : generarImagen(v)
+    return tipo === "pdf" ? generarPdf(v, contacto) : generarImagen(v, contacto)
   }
 
   async function compartir(tipo: "pdf" | "png") {

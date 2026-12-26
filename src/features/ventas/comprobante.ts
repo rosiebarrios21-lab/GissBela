@@ -89,7 +89,8 @@ const M = 28 // margen
 function dibujarComprobante(
   l: Lienzo,
   v: VentaCompleta,
-  logo: HTMLImageElement | null
+  logo: HTMLImageElement | null,
+  contacto: string
 ) {
   const W = l.ancho
   const der = W - M
@@ -132,9 +133,6 @@ function dibujarComprobante(
   )
   y += 50
 
-  const contacto = [negocio.telefono, negocio.instagram, negocio.direccion]
-    .filter(Boolean)
-    .join("  ·  ")
   if (contacto) {
     l.texto(contacto, M, y + 6, { tam: 7.5, color: SUAVE })
     y += 12
@@ -333,7 +331,26 @@ function paraPdf(t: string) {
 // PDF (jsPDF se carga solo cuando hace falta)
 // ---------------------------------------------------------------------------
 
-export async function generarPdf(v: VentaCompleta): Promise<Blob> {
+/** "0981 123 456  ·  @gissbela  ·  Asuncion" (omite lo que este vacio). */
+export function contactoComprobante(c: {
+  whatsapp: string
+  instagram: string
+  direccion: string
+}) {
+  const ig = c.instagram.trim().replace(/^@+/, "")
+  return [c.whatsapp.trim(), ig && `@${ig}`, c.direccion.trim()]
+    .filter(Boolean)
+    .join("  ·  ")
+}
+
+/**
+ * contacto: linea con WhatsApp, Instagram y direccion (de la configuracion),
+ * ya armada con contactoComprobante(). Vacia = no se muestra.
+ */
+export async function generarPdf(
+  v: VentaCompleta,
+  contacto = ""
+): Promise<Blob> {
   const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), cargarLogo()])
   // A5 vertical: 420 x 595 pt
   const doc = new jsPDF({ unit: "pt", format: "a5", compress: true })
@@ -381,7 +398,7 @@ export async function generarPdf(v: VentaCompleta): Promise<Blob> {
     },
   }
 
-  dibujarComprobante(lienzo, v, logo)
+  dibujarComprobante(lienzo, v, logo, contacto)
 
   const paginas = doc.getNumberOfPages()
   if (paginas > 1) {
@@ -404,7 +421,10 @@ export async function generarPdf(v: VentaCompleta): Promise<Blob> {
 
 const FUENTE = '"Josefin Sans Variable", "Josefin Sans", system-ui, sans-serif'
 
-export async function generarImagen(v: VentaCompleta): Promise<Blob> {
+export async function generarImagen(
+  v: VentaCompleta,
+  contacto = ""
+): Promise<Blob> {
   const logo = await cargarLogo()
   await Promise.all([
     document.fonts.load(`400 12px ${FUENTE}`),
@@ -455,7 +475,9 @@ export async function generarImagen(v: VentaCompleta): Promise<Blob> {
 
   // 1) Medir el alto con un lienzo auxiliar; 2) dibujar en el definitivo.
   const medidor = document.createElement("canvas").getContext("2d")!
-  const alto = Math.ceil(dibujarComprobante(crearLienzo(medidor), v, logo))
+  const alto = Math.ceil(
+    dibujarComprobante(crearLienzo(medidor), v, logo, contacto)
+  )
 
   const canvas = document.createElement("canvas")
   canvas.width = Math.round(ANCHO * ESCALA)
@@ -465,7 +487,7 @@ export async function generarImagen(v: VentaCompleta): Promise<Blob> {
   ctx.fillStyle = "#ffffff"
   ctx.fillRect(0, 0, ANCHO, alto)
   ctx.textBaseline = "alphabetic"
-  dibujarComprobante(crearLienzo(ctx), v, logo)
+  dibujarComprobante(crearLienzo(ctx), v, logo, contacto)
 
   return new Promise((resolve, reject) =>
     canvas.toBlob(

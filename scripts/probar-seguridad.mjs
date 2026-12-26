@@ -64,10 +64,29 @@ try {
 
   // ---------- anonimo ----------
   {
+    // Catalogo publico: solo columnas para el cliente
     const r = await anon.from("marcas").select("*")
-    check("anonimo no lee marcas", !!r.error || r.data.length === 0, JSON.stringify(r.data))
+    check("anonimo no lee todas las columnas de marcas", !!r.error, JSON.stringify(r.data))
     const p = await anon.from("productos").select("*")
-    check("anonimo no lee productos", !!p.error || p.data.length === 0)
+    check("anonimo no lee todas las columnas de productos", !!p.error)
+    const cat = await anon
+      .from("productos")
+      .select("id, nombre, descripcion, foto_path, precio_minorista, precio_mayorista, marca:marcas(nombre)")
+      .limit(3)
+    check("anonimo lee el catalogo (columnas publicas)", !cat.error && cat.data.length > 0, cat.error?.message)
+    for (const col of ["precio_compra", "stock", "margen_minorista", "creado_en"]) {
+      const x = await anon.from("productos").select(col).limit(1)
+      check(`anonimo no lee productos.${col}`, !!x.error)
+    }
+    // Sobre un id inexistente: sin permiso de escritura da error igual, y no toca datos reales
+    const up = await anon.from("productos").update({ precio_minorista: 1 }).eq("id", -1)
+    check("anonimo no modifica productos", !!up.error)
+    const del = await anon.from("productos").delete().eq("id", -1)
+    check("anonimo no borra productos", !!del.error)
+    for (const t of ["clientes", "ventas", "venta_items"]) {
+      const x = await anon.from(t).select("id").limit(1)
+      check(`anonimo no lee ${t}`, !!x.error || x.data.length === 0)
+    }
     const i = await anon.from("marcas").insert({ nombre: `anon-${sufijo}` })
     check("anonimo no crea marcas", !!i.error)
     const a = await anon.from("administradores").select("*")
@@ -163,6 +182,24 @@ try {
 
     const sigueProducto = await admin.from("productos").select("precio_compra").eq("id", productoId).single()
     check("producto intacto tras intentos del comun", sigueProducto.data?.precio_compra === 100000)
+  }
+
+  // ---------- configuracion del catalogo ----------
+  // Las escrituras reponen el mismo valor: si algo fallara, no cambia ningun dato real.
+  {
+    const leida = await anon.from("configuracion").select("*").single()
+    check("anonimo lee la configuracion", !leida.error, leida.error?.message)
+    const lema = leida.data?.lema ?? null
+    const ua = await anon.from("configuracion").update({ lema }).eq("id", true).select("id")
+    check("anonimo no edita la configuracion", !!ua.error || ua.data.length === 0)
+    const uc = await comun.from("configuracion").update({ lema }).eq("id", true).select("id")
+    check("comun no edita la configuracion", !!uc.error || uc.data.length === 0)
+    const ud = await adm.from("configuracion").update({ lema }).eq("id", true).select("id")
+    check("admin edita la configuracion", !ud.error && ud.data.length === 1, ud.error?.message)
+    const ins = await adm.from("configuracion").insert({ id: false })
+    check("no se crean filas nuevas de configuracion", !!ins.error)
+    const del = await adm.from("configuracion").delete().eq("id", false)
+    check("no se borra la configuracion", !!del.error)
   }
 
   // ---------- admin borra ----------

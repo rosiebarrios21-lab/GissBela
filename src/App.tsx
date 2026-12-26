@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
 
 import { RutaProtegida } from "@/auth/RutaProtegida"
 import { AppLayout } from "@/components/layout/AppLayout"
+import { CatalogoPage } from "@/pages/CatalogoPage"
+import { CatalogoPanelPage } from "@/pages/CatalogoPanelPage"
 import { LoginPage } from "@/pages/LoginPage"
 import { ClientesPage } from "@/pages/ClientesPage"
 import { MarcasPage } from "@/pages/MarcasPage"
@@ -12,6 +14,8 @@ import { VentasPage } from "@/pages/VentasPage"
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  // Publico: se comparte con los clientes, no pide inicio de sesion
+  { path: "/catalogo", element: <CatalogoPage /> },
   {
     element: <RutaProtegida />,
     children: [
@@ -23,6 +27,7 @@ const router = createBrowserRouter([
           { path: "ventas/nueva", element: <NuevaVentaPage /> },
           { path: "ventas/:id", element: <VentaDetallePage /> },
           { path: "productos", element: <ProductosPage /> },
+          { path: "ver-catalogo", element: <CatalogoPanelPage /> },
           { path: "clientes", element: <ClientesPage /> },
           { path: "marcas", element: <MarcasPage /> },
         ],

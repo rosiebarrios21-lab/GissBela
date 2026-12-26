@@ -62,6 +62,34 @@ export type Database = {
         }
         Relationships: []
       }
+      configuracion: {
+        Row: {
+          actualizado_en: string
+          direccion: string | null
+          id: boolean
+          instagram: string | null
+          lema: string | null
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_en?: string
+          direccion?: string | null
+          id?: boolean
+          instagram?: string | null
+          lema?: string | null
+          whatsapp?: string | null
+        }
+        Update: {
+          actualizado_en?: string
+          direccion?: string | null
+          id?: boolean
+          instagram?: string | null
+          lema?: string | null
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
       marcas: {
         Row: {
           actualizado_en: string

@@ -113,3 +113,13 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - **Comprobante**: se genera en el navegador como **PDF** (A5, con varias páginas si hace falta) o **imagen PNG**. En el celular se abre el menú de compartir (WhatsApp, etc.); en la computadora se descarga. Es un comprobante interno, **no es factura legal**.
 - Los datos del negocio que salen en el comprobante (teléfono, Instagram, dirección, mensaje final) se editan en `src/features/ventas/negocio.ts`.
 - `npm run probar-ventas` corre 37 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
+
+## Catálogo público
+
+- `/catalogo` es una página **pública** (no pide inicio de sesión) para compartir con clientes: foto, marca, nombre, descripción breve y precios minorista y mayorista. Tiene búsqueda, filtro por marca, orden y detalle de cada producto (`/catalogo?p=<id>`, enlace directo a un producto).
+- En el panel, la sección **Catálogo** (`/ver-catalogo`) muestra el catálogo tal como lo ven los clientes, con botones para compartir, copiar o abrir el enlace.
+- Seguridad: el visitante anónimo solo puede leer, por permisos de columna, `id, nombre, descripcion, marca_id, foto_path, precio_minorista, precio_mayorista` de productos y `id, nombre` de marcas. Precio de compra, stock, márgenes, clientes y ventas siguen bloqueados (lo verifica `npm run probar-seguridad`).
+- **Catálogo → Editar catálogo** (en el panel):
+  - *Datos del negocio*: WhatsApp (activa el botón **Consultar** y el botón flotante), Instagram, dirección y frase de portada. Se guardan en la tabla `configuracion` (una sola fila, de lectura pública y edición solo para admins) y también salen en el comprobante de venta.
+  - *Fotos y descripciones*: todos los productos con su foto; filtros "Sin foto" / "Sin descripción" y barra de progreso. Al tocar uno se abre su formulario para cambiar foto, descripción, nombre o precios.
+- Para que el enlace funcione fuera de tu computadora la app tiene que estar publicada en internet.

@@ -217,6 +217,7 @@ export type Database = {
       venta_items: {
         Row: {
           cantidad: number
+          costo_unitario: number
           descripcion: string
           id: number
           precio_unitario: number
@@ -229,6 +230,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cantidad: number
+          costo_unitario?: number
           descripcion: string
           id?: never
           precio_unitario: number
@@ -240,6 +242,7 @@ export type Database = {
         }
         Update: {
           cantidad?: number
+          costo_unitario?: number
           descripcion?: string
           id?: never
           precio_unitario?: number
@@ -364,6 +367,7 @@ export type Database = {
         }
         Returns: number
       }
+      reporte_ventas: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       [_ in never]: never

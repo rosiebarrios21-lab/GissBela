@@ -200,6 +200,7 @@ export function useRegistrarVenta() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ventas"] })
+      qc.invalidateQueries({ queryKey: ["reporte-ventas"] })
       qc.invalidateQueries({ queryKey: ["productos"] }) // cambia el stock
       qc.invalidateQueries({ queryKey: claveClientes }) // cambia el conteo de ventas
     },
@@ -215,6 +216,7 @@ export function useAnularVenta() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ventas"] })
+      qc.invalidateQueries({ queryKey: ["reporte-ventas"] })
       qc.invalidateQueries({ queryKey: ["productos"] })
     },
   })

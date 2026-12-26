@@ -218,6 +218,35 @@ try {
     check('comprobante sin "Sin marca"', itD?.descripcion === "ZZ Prod Sin Marca", itD?.descripcion)
   }
 
+  // --- reporte de ventas: una venta nueva suma exactamente lo esperado y al anularla se descuenta
+  const rep = async () => (await admin.rpc("reporte_ventas")).data?.periodos
+  const r0 = await rep()
+  const vr = await admin.rpc("registrar_venta", {
+    p_items: [{ producto_id: prodA.id, cantidad: 2, precio_unitario: 5000 }],
+    p_tipo_precio: "minorista", p_metodo_pago: "efectivo",
+    p_descuento: 1000, p_con_envio: true, p_costo_envio: 3000,
+  })
+  ventas.push(vr.data)
+  const { data: itR } = await admin.from("venta_items").select("costo_unitario").eq("venta_id", vr.data).single()
+  check("la venta guarda el costo de compra", Number(itR?.costo_unitario) === 1000, itR)
+  const r1 = await rep()
+  const dif = (k, campo) => Number(r1[k][campo]) - Number(r0[k][campo])
+  for (const k of ["hoy", "semana", "mes", "total"]) {
+    check(`reporte ${k}: vendido +9000, costo +2000, ganancia +7000, envios +3000, 1 venta`,
+      dif(k, "vendido") === 9000 && dif(k, "costo") === 2000 && dif(k, "ganancia") === 7000 &&
+      dif(k, "envios") === 3000 && dif(k, "ventas") === 1 && dif(k, "unidades") === 2,
+      { vendido: dif(k, "vendido"), costo: dif(k, "costo"), ganancia: dif(k, "ganancia") })
+  }
+  const r1Hoy = (await admin.rpc("reporte_ventas")).data
+  check("reporte trae 30 dias", r1Hoy?.dias?.length === 30, r1Hoy?.dias?.length)
+  await admin.rpc("anular_venta", { p_venta_id: vr.data })
+  const r2 = await rep()
+  check("venta anulada no cuenta en el reporte", Number(r2.total.vendido) === Number(r0.total.vendido) && Number(r2.total.ventas) === Number(r0.total.ventas))
+  const repComun = await comun.rpc("reporte_ventas")
+  check("no admin no ve el reporte", !!repComun.error, repComun.error?.message)
+  const repAnon = await anon.rpc("reporte_ventas")
+  check("anon no ve el reporte", !!repAnon.error, repAnon.error?.message)
+
   // --- borrar cliente conserva la venta
   const b1 = await admin.from("clientes").delete().eq("id", clienteId)
   const { data: v1b } = await admin.from("ventas").select("cliente_id,cliente_nombre").eq("id", v1.data).single()

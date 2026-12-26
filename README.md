@@ -112,7 +112,7 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - Las ventas no se pueden crear, editar ni borrar directamente desde la API: solo con esas dos funciones (ambas exigen ser administrador).
 - **Comprobante**: se genera en el navegador como **PDF** (A5, con varias páginas si hace falta) o **imagen PNG**. En el celular se abre el menú de compartir (WhatsApp, etc.); en la computadora se descarga. Es un comprobante interno, **no es factura legal**.
 - Los datos del negocio que salen en el comprobante (teléfono, Instagram, dirección, mensaje final) se editan en `src/features/ventas/negocio.ts`.
-- `npm run probar-ventas` corre 52 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
+- `npm run probar-ventas` corre 61 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
 
 ## Catálogo público
 
@@ -135,3 +135,9 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - **Categorías**: cada producto tiene una categoría opcional (Labios, Ojos y cejas, Rostro, Skincare, Protección solar, Cabello, Cuerpo, Accesorios), que se elige en el formulario. El catálogo muestra una fila de íconos para filtrar; solo aparecen las categorías con productos. La lista está en `src/features/productos/categorias.ts` y en el check de la columna `productos.categoria`.
 - **Carrito de compra**: si hay WhatsApp configurado, el cliente agrega productos (y tonos) al carrito, que se guarda en su teléfono (`localStorage`), y lo envía en **un solo mensaje** con cantidades, subtotales y total minorista. Sin WhatsApp, el catálogo no muestra el carrito.
 - **Vista previa del enlace**: `index.html` trae las etiquetas `og:*` con la imagen `public/og-catalogo.png`. WhatsApp e Instagram necesitan direcciones completas: al publicar, poné `VITE_SITIO_URL` (por ejemplo `https://gissbela.com`) en el `.env` y volvé a compilar. En local esas etiquetas se omiten.
+
+## Reportes
+
+- **Reportes** (`/reportes`) muestra lo vendido, el costo y la ganancia (o pérdida) de **hoy**, los **últimos 7 días**, **este mes** y el **total**, con ticket promedio, los 5 productos más vendidos del período y un gráfico de lo vendido por día (últimos 30 días, también como tabla).
+- **Vendido** = productos menos descuentos (el envío se muestra aparte). **Ganancia** = vendido menos el precio de compra. Las ventas anuladas no cuentan. Se usa la hora de Paraguay.
+- Cada línea de venta guarda `costo_unitario` (el precio de compra al momento de vender), así que cambiar después el precio de compra no altera los reportes. Lo calcula la función `public.reporte_ventas()` (solo administradores).

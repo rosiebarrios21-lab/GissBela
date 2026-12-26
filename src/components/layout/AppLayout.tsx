@@ -1,6 +1,7 @@
 import * as React from "react"
 import { NavLink, Outlet, useLocation } from "react-router"
 import {
+  ChartColumnIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
   MoonIcon,
@@ -47,6 +48,7 @@ import {
 
 const navegacion = [
   { titulo: "Ventas", ruta: "/ventas", icono: ReceiptTextIcon },
+  { titulo: "Reportes", ruta: "/reportes", icono: ChartColumnIcon },
   { titulo: "Productos", ruta: "/productos", icono: PackageIcon },
   { titulo: "Catálogo", ruta: "/ver-catalogo", icono: StoreIcon },
   { titulo: "Clientes", ruta: "/clientes", icono: UsersIcon },
@@ -175,14 +177,14 @@ function NavegacionInferior() {
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-safe backdrop-blur supports-backdrop-filter:bg-background/80 md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {navegacion.map((item) => (
           <li key={item.ruta}>
             <NavLink
               to={item.ruta}
               className={({ isActive }) =>
                 cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors",
+                  "flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-medium text-muted-foreground transition-colors",
                   isActive && "text-primary"
                 )
               }
@@ -191,7 +193,7 @@ function NavegacionInferior() {
                 <>
                   <span
                     className={cn(
-                      "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
+                      "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
                       isActive && "bg-primary/10"
                     )}
                   >

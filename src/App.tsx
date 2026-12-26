@@ -11,6 +11,7 @@ import { NuevaVentaPage } from "@/pages/NuevaVentaPage"
 import { ProductosPage } from "@/pages/ProductosPage"
 import { VentaDetallePage } from "@/pages/VentaDetallePage"
 import { VentasPage } from "@/pages/VentasPage"
+import { ReportesPage } from "@/pages/ReportesPage"
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/productos" replace /> },
           { path: "ventas", element: <VentasPage /> },
+          { path: "reportes", element: <ReportesPage /> },
           { path: "ventas/nueva", element: <NuevaVentaPage /> },
           { path: "ventas/:id", element: <VentaDetallePage /> },
           { path: "productos", element: <ProductosPage /> },

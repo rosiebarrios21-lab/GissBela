@@ -15,8 +15,9 @@ import { ReportesPage } from "@/pages/ReportesPage"
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
-  // Publico: se comparte con los clientes, no pide inicio de sesion
-  { path: "/catalogo", element: <CatalogoPage /> },
+  // Publico: se comparte con los clientes, no pide inicio de sesion.
+  // /catalogo/<id> abre un producto (tiene su propia vista previa al compartir).
+  { path: "/catalogo/:id?", element: <CatalogoPage /> },
   {
     element: <RutaProtegida />,
     children: [

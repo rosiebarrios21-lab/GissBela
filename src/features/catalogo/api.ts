@@ -61,9 +61,12 @@ export function useCatalogo() {
   })
 }
 
-/** Enlace publico del catalogo (o de un producto puntual). */
+/**
+ * Enlace publico del catalogo (o de un producto puntual: /catalogo/<id>).
+ * Cada producto tiene su propia pagina con la vista previa al compartir
+ * (foto, nombre y precio): ver netlify/edge-functions/vista-previa.ts.
+ */
 export function enlaceCatalogo(productoId?: number) {
-  const url = new URL("/catalogo", window.location.origin)
-  if (productoId) url.searchParams.set("p", String(productoId))
-  return url.toString()
+  const ruta = productoId ? `/catalogo/${productoId}` : "/catalogo"
+  return new URL(ruta, window.location.origin).toString()
 }

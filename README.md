@@ -66,9 +66,11 @@ ya existe, lo habilita como administrador y ofrece cambiarle la contraseña.
   ve la pantalla "Tu cuenta no tiene acceso".
 - `administradores` no se puede modificar desde el navegador: solo con la clave
   secreta (`npm run crear-admin`).
-- Las fotos están en el bucket público `productos` (máx. 5 MB, JPG/PNG/WebP):
+- Las fotos están en el bucket público `productos` (JPG/PNG/WebP, **300 KB como máximo**):
   cualquiera con el enlace puede verlas, pero solo los admins pueden subir o borrar.
-  El navegador las achica a 1200 px y las convierte a WebP antes de subirlas.
+  Se aceptan fotos de hasta **2 MB**: el navegador las achica a 1200 px, las convierte a
+  WebP y baja la calidad (y si hace falta el tamaño) hasta que pesen 300 KB o menos
+  (`src/features/productos/optimizarFoto.ts`). También se descartan los datos EXIF.
 - No se puede borrar una marca que tenga productos.
 
 ## Estructura
@@ -134,7 +136,7 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 
 - **Categorías**: cada producto tiene una categoría opcional (Labios, Ojos y cejas, Rostro, Skincare, Protección solar, Cabello, Cuerpo, Accesorios), que se elige en el formulario. El catálogo muestra una fila de íconos para filtrar; solo aparecen las categorías con productos. La lista está en `src/features/productos/categorias.ts` y en el check de la columna `productos.categoria`.
 - **Carrito de compra**: si hay WhatsApp configurado, el cliente agrega productos (y tonos) al carrito, que se guarda en su teléfono (`localStorage`), y lo envía en **un solo mensaje** con cantidades, subtotales y total minorista. Sin WhatsApp, el catálogo no muestra el carrito.
-- **Vista previa del enlace**: `index.html` trae las etiquetas `og:*` con la imagen `public/og-catalogo.png`. WhatsApp e Instagram necesitan direcciones completas: al publicar, poné `VITE_SITIO_URL` (por ejemplo `https://gissbela.com`) en el `.env` y volvé a compilar. En local esas etiquetas se omiten.
+- **Vista previa del enlace** (Open Graph): ver *Publicación en Netlify*.
 
 ## Reportes
 
@@ -152,3 +154,15 @@ Cada sección tiene un botón **Filtros** (con la cantidad de filtros activos y 
 - **Catálogo**: categoría, marca, rango de precio y orden.
 - **Clientes**: orden (nombre, más compras, recientes), con/sin compras, teléfono y RUC/CI.
 - **Marcas**: orden y con/sin productos.
+
+## Publicación en Netlify
+
+- `netlify.toml` tiene la compilación (`npm run build` → `dist/`), la regla para que todas las rutas carguen la app y los encabezados de caché.
+- En Netlify, en *Site configuration → Environment variables*, cargá `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (las mismas del `.env`). Las usan la compilación y la Edge Function. Nunca subas ahí la clave secreta ni `SUPABASE_BD`.
+- **Vista previa al compartir** (Open Graph): WhatsApp, Instagram y Facebook no ejecutan JavaScript, así que la Edge Function `netlify/edge-functions/vista-previa.ts` arma las etiquetas `og:*` **en cada pedido**:
+  - `/` → datos generales del negocio · `/catalogo` → el catálogo (con `public/og-catalogo.png`).
+  - `/catalogo/<id>` → el producto, leído de Supabase en ese momento: nombre, marca, precio minorista, descripción y su foto. Un producto nuevo o un cambio de foto o precio se ve al instante, **sin volver a compilar ni publicar**. Es el enlace del botón **Compartir** del detalle y del mensaje de **Consultar**. Los enlaces viejos `/catalogo?p=<id>` siguen funcionando.
+  - La foto se entrega en JPG con Netlify Image CDN (`/.netlify/images`), que solo acepta las fotos del bucket `productos` de este proyecto (`[images]` en `netlify.toml`). Si cambiás de proyecto de Supabase, actualizá esa dirección.
+  - Si Supabase no responde en 2,5 s, o el producto no existe, se muestra la vista previa del catálogo.
+  - En `npm run dev` la función no corre. Para probarla en local: `npx netlify-cli dev`.
+  - Para ver cómo queda (y refrescar una vista previa vieja con "Scrape Again"): [Sharing Debugger de Facebook](https://developers.facebook.com/tools/debug/), que sirve también para WhatsApp e Instagram.

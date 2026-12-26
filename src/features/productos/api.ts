@@ -7,6 +7,10 @@ import {
 
 import { BUCKET_FOTOS, supabase, type Producto } from "@/lib/supabase"
 import { claveMarcas } from "@/features/marcas/api"
+import {
+  MAXIMO_GUARDADO,
+  optimizarFoto,
+} from "@/features/productos/optimizarFoto"
 
 // ---------------------------------------------------------------------
 // Listado: filtros, orden y paginacion
@@ -152,44 +156,21 @@ export function useProductos(f: FiltrosProductos) {
 // Fotos
 // ---------------------------------------------------------------------
 
-const LADO_MAXIMO = 1200
-
-/** Achica la imagen a 1200px como maximo y la convierte a WebP. */
-async function prepararImagen(archivo: File): Promise<Blob> {
-  try {
-    const bitmap = await createImageBitmap(archivo)
-    const escala = Math.min(
-      1,
-      LADO_MAXIMO / Math.max(bitmap.width, bitmap.height)
-    )
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.round(bitmap.width * escala)
-    canvas.height = Math.round(bitmap.height * escala)
-    canvas
-      .getContext("2d")!
-      .drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    const blob = await new Promise<Blob | null>((r) =>
-      canvas.toBlob(r, "image/webp", 0.85)
-    )
-    if (blob && blob.type === "image/webp") return blob
-  } catch {
-    // Si el navegador no puede procesarla, se sube el original.
-  }
-  return archivo
-}
-
+/**
+ * Sube la foto ya optimizada por FotoInput (ver optimizarFoto.ts). Por las
+ * dudas, si llegara una mas pesada que el limite, se optimiza aca.
+ */
 async function subirFoto(archivo: File) {
-  const blob = await prepararImagen(archivo)
-  const extension =
-    blob.type === "image/webp"
-      ? "webp"
-      : (archivo.name.split(".").pop() ?? "jpg")
-  const path = `${crypto.randomUUID()}.${extension.toLowerCase()}`
+  const foto =
+    archivo.size <= MAXIMO_GUARDADO && archivo.type !== "image/png"
+      ? archivo
+      : await optimizarFoto(archivo)
+  const extension = foto.type === "image/webp" ? "webp" : "jpg"
+  const path = `${crypto.randomUUID()}.${extension}`
   const { error } = await supabase.storage
     .from(BUCKET_FOTOS)
-    .upload(path, blob, {
-      contentType: blob.type,
+    .upload(path, foto, {
+      contentType: foto.type,
       cacheControl: "31536000",
       upsert: false,
     })

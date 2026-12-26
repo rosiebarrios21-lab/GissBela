@@ -1,38 +1,15 @@
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig, loadEnv, type Plugin } from "vite"
+import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
 const COLOR_MARCA = "#570304"
 const COLOR_FONDO = "#fbf8f2"
 
-/**
- * Vista previa al compartir el enlace (WhatsApp, Instagram, Facebook...).
- * Esas apps no ejecutan JavaScript: leen las etiquetas og:* del index.html y
- * necesitan direcciones completas, que salen de VITE_SITIO_URL (al publicar).
- */
-function vistaPreviaEnlace(sitio: string): Plugin {
-  const base = sitio.replace(/\/+$/, "")
-  return {
-    name: "gissbela-vista-previa-enlace",
-    transformIndexHtml: (html) =>
-      html
-        .replaceAll("__SITIO__", base)
-        // Sin sitio configurado (uso local): se quitan las etiquetas que piden URL completa
-        .replace(
-          base ? /^$/ : /^\s*<meta property="og:(url|image)[^>]*>\n/gm,
-          ""
-        ),
-  }
-}
-
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [
-    vistaPreviaEnlace(
-      loadEnv(mode, process.cwd(), "VITE_").VITE_SITIO_URL ?? ""
-    ),
     react(),
     tailwindcss(),
     VitePWA({
@@ -94,7 +71,7 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           "**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2",
           "logo.png",
-          // Solo la usan WhatsApp/Instagram al mostrar la vista previa del enlace
+          // Solo la usan WhatsApp/Instagram en la vista previa del enlace (ver netlify/edge-functions)
           "og-catalogo.png",
           // Complementos opcionales de jsPDF que la app nunca usa (doc.html / SVG)
           "**/html2canvas-*.js",
@@ -126,4 +103,4 @@ export default defineConfig(({ mode }) => ({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
-}))
+})

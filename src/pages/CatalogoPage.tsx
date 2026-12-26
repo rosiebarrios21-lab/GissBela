@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useSearchParams } from "react-router"
+import { useNavigate, useParams, useSearchParams } from "react-router"
 import {
   CheckIcon,
   LayoutGridIcon,
@@ -10,6 +10,7 @@ import {
   PackageIcon,
   PaletteIcon,
   SearchIcon,
+  Share2Icon,
   XIcon,
 } from "lucide-react"
 
@@ -175,18 +176,34 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
     [productos]
   )
 
-  const idAbierto = Number(params.get("p")) || null
+  // Publico: el producto abierto va en la ruta (/catalogo/<id>), que es el
+  // enlace que se comparte. En el panel, en ?p=<id>. ?p= sigue funcionando
+  // en el publico para los enlaces viejos.
+  const navigate = useNavigate()
+  const { id: idRuta } = useParams()
+  const idAbierto = Number(params.get("p")) || Number(idRuta) || null
   const abierto = productos?.find((p) => p.id === idAbierto) ?? null
-  const abrir = (id: number | null) =>
-    setParams(
-      (prev) => {
-        const sig = new URLSearchParams(prev)
-        if (id) sig.set("p", String(id))
-        else sig.delete("p")
-        return sig
-      },
-      { replace: !id, preventScrollReset: true }
-    )
+  const abrir = (id: number | null) => {
+    if (enPanel) {
+      setParams(
+        (prev) => {
+          const sig = new URLSearchParams(prev)
+          if (id) sig.set("p", String(id))
+          else sig.delete("p")
+          return sig
+        },
+        { replace: !id, preventScrollReset: true }
+      )
+      return
+    }
+    const sig = new URLSearchParams(params)
+    sig.delete("p")
+    const busqueda = sig.size ? `?${sig}` : ""
+    navigate(`/catalogo${id ? `/${id}` : ""}${busqueda}`, {
+      replace: !id,
+      preventScrollReset: true,
+    })
+  }
 
   const hayFiltros =
     texto.trim() !== "" || marca !== TODAS || !!categoria || precio !== TODAS
@@ -681,6 +698,42 @@ function TarjetaProducto({
   )
 }
 
+/** Comparte el enlace del producto (con su foto y precio en la vista previa). */
+function BotonCompartir({ producto }: { producto: ProductoCatalogo }) {
+  async function compartir() {
+    const url = enlaceCatalogo(producto.id)
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: producto.nombre,
+          text: `${producto.nombre} en ${negocio.nombre}`,
+          url,
+        })
+      } catch {
+        // El cliente cerro el menu de compartir: no es un error
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success("Enlace copiado", { description: url, duration: 2500 })
+    } catch {
+      toast.error("No se pudo copiar el enlace")
+    }
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="self-center"
+      onClick={compartir}
+    >
+      <Share2Icon data-icon="inline-start" />
+      Compartir
+    </Button>
+  )
+}
+
 function DetalleProducto({
   producto,
   onCerrar,
@@ -816,6 +869,7 @@ function DetalleProducto({
               ) : (
                 <BotonConsultar producto={p} tono={tono} className="w-full" />
               )}
+              <BotonCompartir producto={p} />
             </div>
           </div>
         )}

@@ -1,11 +1,14 @@
 import * as React from "react"
-import { ImageIcon, ImageUpIcon, XIcon } from "lucide-react"
+import { ImageIcon, ImageUpIcon, Loader2Icon, XIcon } from "lucide-react"
 
 import type { CambioFoto } from "@/features/productos/api"
+import {
+  ErrorFoto,
+  formatoPeso,
+  optimizarFoto,
+  TIPOS_FOTO,
+} from "@/features/productos/optimizarFoto"
 import { Button } from "@/components/ui/button"
-
-const TIPOS = ["image/jpeg", "image/png", "image/webp"]
-const MAXIMO_MB = 10
 
 type Props = {
   id?: string
@@ -29,19 +32,31 @@ export function FotoInput({ id, urlActual, value, onChange, onError }: Props) {
 
   const mostrada = value.tipo === "quitar" ? null : (vistaPrevia ?? urlActual)
 
-  function elegir(e: React.ChangeEvent<HTMLInputElement>) {
+  const [optimizando, setOptimizando] = React.useState(false)
+
+  // Se optimiza al elegirla (hasta 2 MB -> 300 KB como maximo): la vista
+  // previa ya es la foto que se va a guardar.
+  async function elegir(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
     e.target.value = ""
     if (!f) return
-    if (!TIPOS.includes(f.type))
-      return onError("La foto tiene que ser JPG, PNG o WebP.")
-    if (f.size > MAXIMO_MB * 1024 * 1024)
-      return onError(`La foto no puede pesar más de ${MAXIMO_MB} MB.`)
-    onChange({
-      tipo: "reemplazar",
-      archivo: f,
-      vistaPrevia: URL.createObjectURL(f),
-    })
+    setOptimizando(true)
+    try {
+      const archivo = await optimizarFoto(f)
+      onChange({
+        tipo: "reemplazar",
+        archivo,
+        vistaPrevia: URL.createObjectURL(archivo),
+      })
+    } catch (error) {
+      onError(
+        error instanceof ErrorFoto
+          ? error.message
+          : "No se pudo procesar la foto. Probá con otra imagen."
+      )
+    } finally {
+      setOptimizando(false)
+    }
   }
 
   return (
@@ -62,7 +77,7 @@ export function FotoInput({ id, urlActual, value, onChange, onError }: Props) {
           ref={inputRef}
           id={id}
           type="file"
-          accept={TIPOS.join(",")}
+          accept={TIPOS_FOTO.join(",")}
           className="sr-only"
           onChange={elegir}
         />
@@ -70,12 +85,21 @@ export function FotoInput({ id, urlActual, value, onChange, onError }: Props) {
           type="button"
           variant="outline"
           size="sm"
+          disabled={optimizando}
           onClick={() => inputRef.current?.click()}
         >
-          <ImageUpIcon data-icon="inline-start" />
-          {mostrada ? "Cambiar foto" : "Subir foto"}
+          {optimizando ? (
+            <Loader2Icon data-icon="inline-start" className="animate-spin" />
+          ) : (
+            <ImageUpIcon data-icon="inline-start" />
+          )}
+          {optimizando
+            ? "Optimizando…"
+            : mostrada
+              ? "Cambiar foto"
+              : "Subir foto"}
         </Button>
-        {mostrada && (
+        {mostrada && !optimizando && (
           <Button
             type="button"
             variant="ghost"
@@ -87,6 +111,11 @@ export function FotoInput({ id, urlActual, value, onChange, onError }: Props) {
             <XIcon data-icon="inline-start" />
             Quitar
           </Button>
+        )}
+        {value.tipo === "reemplazar" && (
+          <p className="w-full text-xs text-muted-foreground">
+            Optimizada: {formatoPeso(value.archivo.size)}
+          </p>
         )}
       </div>
     </div>

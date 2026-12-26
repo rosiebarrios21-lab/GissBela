@@ -33,6 +33,7 @@ export const ORDEN_POR_DEFECTO: ColumnaOrden = "creado_en"
 export type FiltroStock = "todos" | "con" | "sin" | "bajo"
 export type FiltroFoto = "todos" | "con" | "sin"
 export type FiltroMargen = "todos" | "perdida" | "bajo"
+export type FiltroSiNo = "todos" | "con" | "sin"
 
 export type FiltrosProductos = {
   busqueda: string
@@ -40,6 +41,10 @@ export type FiltrosProductos = {
   stock: FiltroStock
   foto: FiltroFoto
   margen: FiltroMargen
+  /** Valor de categoria, "ninguna" (sin categoria) o "todos" */
+  categoria: string
+  descripcion: FiltroSiNo
+  tonos: FiltroSiNo
   /** Rango de precio minorista */
   precioMin: number | null
   precioMax: number | null
@@ -114,6 +119,18 @@ export function useProductos(f: FiltrosProductos) {
       if (f.foto === "sin") q = q.is("foto_path", null)
 
       if (f.margen === "bajo") q = q.lt("margen_minorista_pct", MARGEN_BAJO_PCT)
+
+      if (f.categoria === "ninguna") q = q.is("categoria", null)
+      else if (f.categoria !== "todos") q = q.eq("categoria", f.categoria)
+
+      if (f.descripcion === "con")
+        q = q.not("descripcion", "is", null).neq("descripcion", "")
+      if (f.descripcion === "sin")
+        q = q.or("descripcion.is.null,descripcion.eq.")
+
+      // Filtro sobre la relacion embebida (alias "tonos")
+      if (f.tonos === "con") q = q.not("tonos", "is", null)
+      if (f.tonos === "sin") q = q.is("tonos", null)
 
       if (f.precioMin !== null) q = q.gte("precio_minorista", f.precioMin)
       if (f.precioMax !== null) q = q.lte("precio_minorista", f.precioMax)

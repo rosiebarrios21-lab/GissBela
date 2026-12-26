@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useSearchParams } from "react-router"
 
+import { valoresCategoria } from "@/features/productos/categorias"
 import {
   ORDEN_POR_DEFECTO,
   TAMANOS_PAGINA,
@@ -8,6 +9,7 @@ import {
   type ColumnaOrden,
   type FiltroFoto,
   type FiltroMargen,
+  type FiltroSiNo,
   type FiltroStock,
   type FiltrosProductos,
 } from "@/features/productos/api"
@@ -51,6 +53,21 @@ export function useFiltrosProductos() {
     margen: uno<FiltroMargen>(
       params.get("margen"),
       ["todos", "perdida", "bajo"],
+      "todos"
+    ),
+    categoria: uno<string>(
+      params.get("categoria"),
+      ["todos", "ninguna", ...valoresCategoria],
+      "todos"
+    ),
+    descripcion: uno<FiltroSiNo>(
+      params.get("desc"),
+      ["todos", "con", "sin"],
+      "todos"
+    ),
+    tonos: uno<FiltroSiNo>(
+      params.get("tonos"),
+      ["todos", "con", "sin"],
       "todos"
     ),
     precioMin: numero(params.get("pmin")),
@@ -104,6 +121,9 @@ export function useFiltrosProductos() {
     Number(filtros.stock !== "todos") +
     Number(filtros.foto !== "todos") +
     Number(filtros.margen !== "todos") +
+    Number(filtros.categoria !== "todos") +
+    Number(filtros.descripcion !== "todos") +
+    Number(filtros.tonos !== "todos") +
     Number(filtros.precioMin !== null || filtros.precioMax !== null)
 
   const hayFiltros =
@@ -116,6 +136,9 @@ export function useFiltrosProductos() {
       stock: null,
       foto: null,
       margen: null,
+      categoria: null,
+      desc: null,
+      tonos: null,
       pmin: null,
       pmax: null,
     })

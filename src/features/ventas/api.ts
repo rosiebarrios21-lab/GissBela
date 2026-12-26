@@ -31,13 +31,20 @@ export const metodosPagoDisponibles: MetodoPago[] = [
 
 export const TAMANO_PAGINA_VENTAS = 20
 
-export type Periodo = "hoy" | "7d" | "mes" | "todo"
+export type Periodo = "hoy" | "7d" | "mes" | "todo" | "rango"
 
 export const periodos: Record<Periodo, string> = {
   hoy: "Hoy",
   "7d": "Últimos 7 días",
   mes: "Este mes",
   todo: "Todo",
+  rango: "Fechas",
+}
+
+/** "AAAA-MM-DD" -> inicio de ese dia en hora local, como ISO. */
+const inicioDia = (fecha: string, sumarDias = 0) => {
+  const [a, m, d] = fecha.split("-").map(Number)
+  return new Date(a, m - 1, d + sumarDias).toISOString()
 }
 
 /** Inicio del periodo en hora local, como ISO. */
@@ -56,12 +63,43 @@ function desdePeriodo(p: Periodo): string | null {
   return null
 }
 
+export type FiltroEntrega = "todos" | "envio" | "local"
+export type FiltroTipoPrecio = "todos" | "minorista" | "mayorista"
+export type FiltroEstado = "finalizada" | "todas" | "anulada"
+
 export type FiltrosVentas = {
   periodo: Periodo
+  /** Solo con periodo "rango" ("AAAA-MM-DD" o "") */
+  desde: string
+  hasta: string
   busqueda: string
   clienteId: number | null
-  incluirAnuladas: boolean
+  metodoPago: MetodoPago | "todos"
+  entrega: FiltroEntrega
+  tipoPrecio: FiltroTipoPrecio
+  /** "finalizada" (por defecto), "todas" o solo "anulada" */
+  estado: FiltroEstado
   pagina: number
+}
+
+/** Filtros comunes a la lista y al resumen (sin busqueda ni anuladas). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function aplicarFiltros<Q extends { gte: any; lt: any; eq: any }>(
+  q: Q,
+  f: Omit<FiltrosVentas, "busqueda" | "estado" | "pagina">
+): Q {
+  if (f.periodo === "rango") {
+    if (f.desde) q = q.gte("creado_en", inicioDia(f.desde))
+    if (f.hasta) q = q.lt("creado_en", inicioDia(f.hasta, 1))
+  } else {
+    const inicio = desdePeriodo(f.periodo)
+    if (inicio) q = q.gte("creado_en", inicio)
+  }
+  if (f.clienteId) q = q.eq("cliente_id", f.clienteId)
+  if (f.metodoPago !== "todos") q = q.eq("metodo_pago", f.metodoPago)
+  if (f.entrega !== "todos") q = q.eq("con_envio", f.entrega === "envio")
+  if (f.tipoPrecio !== "todos") q = q.eq("tipo_precio", f.tipoPrecio)
+  return q
 }
 
 export type VentaResumen = Venta & { cantidad_items: number }
@@ -76,14 +114,13 @@ export function useVentas(f: FiltrosVentas) {
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const desde = (f.pagina - 1) * TAMANO_PAGINA_VENTAS
-      let q = supabase
-        .from("ventas")
-        .select("*, venta_items(count)", { count: "exact" })
-
-      const inicio = desdePeriodo(f.periodo)
-      if (inicio) q = q.gte("creado_en", inicio)
-      if (f.clienteId) q = q.eq("cliente_id", f.clienteId)
-      if (!f.incluirAnuladas) q = q.eq("estado", "finalizada")
+      let q = aplicarFiltros(
+        supabase
+          .from("ventas")
+          .select("*, venta_items(count)", { count: "exact" }),
+        f
+      )
+      if (f.estado !== "todas") q = q.eq("estado", f.estado)
 
       const texto = f.busqueda.trim()
       if (texto) {
@@ -108,16 +145,17 @@ export function useVentas(f: FiltrosVentas) {
   })
 }
 
-/** Totales del periodo (solo ventas finalizadas). */
-export function useResumenVentas(periodo: Periodo, clienteId: number | null) {
+/** Total vendido y cantidad de ventas finalizadas con los mismos filtros de la lista. */
+export function useResumenVentas(
+  f: Omit<FiltrosVentas, "busqueda" | "estado" | "pagina">
+) {
   return useQuery({
-    queryKey: ["ventas", "resumen", periodo, clienteId],
+    queryKey: ["ventas", "resumen", f],
     queryFn: async () => {
-      let q = supabase.from("ventas").select("total").eq("estado", "finalizada")
-      const inicio = desdePeriodo(periodo)
-      if (inicio) q = q.gte("creado_en", inicio)
-      if (clienteId) q = q.eq("cliente_id", clienteId)
-      const { data, error } = await q
+      const { data, error } = await aplicarFiltros(
+        supabase.from("ventas").select("total").eq("estado", "finalizada"),
+        f
+      )
       if (error) throw error
       return {
         cantidad: data.length,

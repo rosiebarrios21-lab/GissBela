@@ -13,10 +13,12 @@ import {
   STOCK_BAJO,
   type FiltroFoto,
   type FiltroMargen,
+  type FiltroSiNo,
   type FiltroStock,
   type FiltrosProductos,
 } from "@/features/productos/api"
 import { NumeroInput } from "@/features/productos/NumeroInput"
+import { categorias } from "@/features/productos/categorias"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -193,6 +195,29 @@ function CamposFiltros({
 }) {
   return (
     <>
+      <Field>
+        <FieldLabel htmlFor="filtro-categoria">Categoría</FieldLabel>
+        <Select
+          value={filtros.categoria}
+          onValueChange={(v) => cambiar({ categoria: v })}
+        >
+          <SelectTrigger id="filtro-categoria" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="todos">Todas</SelectItem>
+              {categorias.map((c) => (
+                <SelectItem key={c.valor} value={c.valor}>
+                  <c.icono />
+                  {c.nombre}
+                </SelectItem>
+              ))}
+              <SelectItem value="ninguna">Sin categoría</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
       <Opciones<FiltroStock>
         id="filtro-stock"
         titulo="Stock"
@@ -225,6 +250,28 @@ function CamposFiltros({
           { valor: "todos", etiqueta: "Todos" },
           { valor: "con", etiqueta: "Con foto" },
           { valor: "sin", etiqueta: "Sin foto" },
+        ]}
+      />
+      <Opciones<FiltroSiNo>
+        id="filtro-descripcion"
+        titulo="Descripción"
+        valor={filtros.descripcion}
+        onCambio={(v) => cambiar({ desc: v })}
+        opciones={[
+          { valor: "todos", etiqueta: "Todos" },
+          { valor: "con", etiqueta: "Con descripción" },
+          { valor: "sin", etiqueta: "Sin descripción" },
+        ]}
+      />
+      <Opciones<FiltroSiNo>
+        id="filtro-tonos"
+        titulo="Tonos"
+        valor={filtros.tonos}
+        onCambio={(v) => cambiar({ tonos: v })}
+        opciones={[
+          { valor: "todos", etiqueta: "Todos" },
+          { valor: "con", etiqueta: "Con tonos" },
+          { valor: "sin", etiqueta: "Sin tonos" },
         ]}
       />
       <RangoPrecio filtros={filtros} cambiar={cambiar} />

@@ -4,11 +4,21 @@ import { PlusIcon, ReceiptTextIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { useClientes } from "@/features/clientes/api"
 import {
+  CampoFechas,
+  CampoFiltro,
+  PanelFiltros,
+  fechaValida,
+} from "@/components/PanelFiltros"
+import {
   metodosPago,
+  metodosPagoDisponibles,
   periodos,
   TAMANO_PAGINA_VENTAS,
   useResumenVentas,
   useVentas,
+  type FiltroEntrega,
+  type FiltroEstado,
+  type FiltroTipoPrecio,
   type Periodo,
   type VentaResumen,
 } from "@/features/ventas/api"
@@ -25,7 +35,6 @@ import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Empty,
   EmptyContent,
@@ -34,7 +43,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Field, FieldLabel } from "@/components/ui/field"
 import {
   InputGroup,
   InputGroupAddon,
@@ -52,6 +60,14 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 const PERIODOS = Object.keys(periodos) as Periodo[]
+
+function uno<T extends string>(
+  v: string | null,
+  permitidos: readonly T[],
+  porDefecto: T
+): T {
+  return permitidos.includes(v as T) ? (v as T) : porDefecto
+}
 
 function useDebounce<T>(valor: T, ms = 300) {
   const [v, setV] = React.useState(valor)
@@ -77,7 +93,29 @@ export function VentasPage() {
       : "mes"
   ) as Periodo
   const clienteId = Number(params.get("cliente")) || null
-  const incluirAnuladas = params.get("anuladas") === "1"
+  const desde = fechaValida(params.get("desde"))
+  const hasta = fechaValida(params.get("hasta"))
+  const metodoPago = uno<MetodoPago | "todos">(
+    params.get("pago"),
+    ["todos", ...(Object.keys(metodosPago) as MetodoPago[])],
+    "todos"
+  )
+  const entrega = uno<FiltroEntrega>(
+    params.get("entrega"),
+    ["todos", "envio", "local"],
+    "todos"
+  )
+  const tipoPrecio = uno<FiltroTipoPrecio>(
+    params.get("precio"),
+    ["todos", "minorista", "mayorista"],
+    "todos"
+  )
+  // Compatibilidad con el enlace viejo ?anuladas=1
+  const estado = uno<FiltroEstado>(
+    params.get("estado") ?? (params.get("anuladas") === "1" ? "todas" : null),
+    ["finalizada", "todas", "anulada"],
+    "finalizada"
+  )
   const pagina = Math.max(1, Number(params.get("pagina")) || 1)
 
   const [texto, setTexto] = React.useState(params.get("q") ?? "")
@@ -105,15 +143,42 @@ export function VentasPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busqueda])
 
-  const filtros = {
+  const filtrosBase = {
     periodo,
-    busqueda: params.get("q") ?? "",
+    desde,
+    hasta,
     clienteId,
-    incluirAnuladas,
+    metodoPago,
+    entrega,
+    tipoPrecio,
+  }
+  const filtros = {
+    ...filtrosBase,
+    busqueda: params.get("q") ?? "",
+    estado,
     pagina,
   }
   const { data, isPending, isFetching, error } = useVentas(filtros)
-  const { data: resumen } = useResumenVentas(periodo, clienteId)
+  const { data: resumen } = useResumenVentas(filtrosBase)
+  const activos =
+    Number(!!clienteId) +
+    Number(metodoPago !== "todos") +
+    Number(entrega !== "todos") +
+    Number(tipoPrecio !== "todos") +
+    Number(estado !== "finalizada")
+  const hayFiltros = activos > 0 || !!filtros.busqueda
+  const limpiar = () => {
+    setTexto("")
+    cambiar({
+      cliente: null,
+      pago: null,
+      entrega: null,
+      precio: null,
+      estado: null,
+      anuladas: null,
+      q: null,
+    })
+  }
   const { data: clientes } = useClientes()
   const cliente = clienteId ? clientes?.find((c) => c.id === clienteId) : null
 
@@ -126,7 +191,14 @@ export function VentasPage() {
       <div className="grid grid-cols-2 gap-3 md:max-w-md">
         <div className="rounded-xl border bg-card p-3">
           <div className="text-xs text-muted-foreground">
-            Vendido · {periodos[periodo].toLowerCase()}
+            Vendido ·{" "}
+            {periodo === "rango"
+              ? desde || hasta
+                ? [desde, hasta]
+                    .map((d) => (d ? d.split("-").reverse().join("/") : "…"))
+                    .join(" – ")
+                : "elegí las fechas"
+              : periodos[periodo].toLowerCase()}
           </div>
           <div className="font-heading text-xl font-bold tabular-nums">
             {resumen ? (
@@ -156,7 +228,11 @@ export function VentasPage() {
           spacing={0}
           value={periodo}
           onValueChange={(v) =>
-            v && cambiar({ periodo: v === "mes" ? null : v })
+            v &&
+            cambiar({
+              periodo: v === "mes" ? null : v,
+              ...(v !== "rango" && { desde: null, hasta: null }),
+            })
           }
           aria-label="Período"
           className="w-full *:flex-1 md:w-auto"
@@ -167,6 +243,17 @@ export function VentasPage() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {periodo === "rango" && (
+          <div className="md:w-72">
+            <CampoFechas
+              desde={desde}
+              hasta={hasta}
+              onCambio={(d, h) =>
+                cambiar({ desde: d || null, hasta: h || null })
+              }
+            />
+          </div>
+        )}
         <InputGroup className="md:w-64">
           <InputGroupInput
             type="search"
@@ -180,20 +267,80 @@ export function VentasPage() {
             <SearchIcon />
           </InputGroupAddon>
         </InputGroup>
-        <Field orientation="horizontal" className="w-auto">
-          <Checkbox
-            id="ventas-anuladas"
-            checked={incluirAnuladas}
-            onCheckedChange={(v) =>
-              cambiar({ anuladas: v === true ? "1" : null })
-            }
+        <PanelFiltros
+          activos={activos}
+          onLimpiar={limpiar}
+          className="self-start"
+        >
+          <CampoFiltro
+            id="filtro-cliente"
+            titulo="Cliente"
+            valor={clienteId ? String(clienteId) : "todos"}
+            onCambio={(v) => cambiar({ cliente: v === "todos" ? null : v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              ...(clientes ?? []).map((c) => ({
+                valor: String(c.id),
+                etiqueta: c.nombre,
+              })),
+            ]}
           />
-          <FieldLabel htmlFor="ventas-anuladas" className="font-normal">
-            Mostrar anuladas
-          </FieldLabel>
-        </Field>
+          <CampoFiltro<MetodoPago | "todos">
+            id="filtro-pago"
+            titulo="Método de pago"
+            valor={metodoPago}
+            onCambio={(v) => cambiar({ pago: v === "todos" ? null : v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              // Incluye los metodos viejos (p. ej. tarjeta) solo si se eligieron por enlace
+              ...(Object.keys(metodosPago) as MetodoPago[])
+                .filter(
+                  (m) => metodosPagoDisponibles.includes(m) || m === metodoPago
+                )
+                .map((m) => ({ valor: m, etiqueta: metodosPago[m] })),
+            ]}
+          />
+          <CampoFiltro<FiltroEntrega>
+            id="filtro-entrega"
+            titulo="Entrega"
+            valor={entrega}
+            onCambio={(v) => cambiar({ entrega: v === "todos" ? null : v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todas" },
+              { valor: "envio", etiqueta: "Con envío" },
+              { valor: "local", etiqueta: "Retira en el local" },
+            ]}
+          />
+          <CampoFiltro<FiltroTipoPrecio>
+            id="filtro-precio"
+            titulo="Tipo de precio"
+            valor={tipoPrecio}
+            onCambio={(v) => cambiar({ precio: v === "todos" ? null : v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              { valor: "minorista", etiqueta: "Minorista" },
+              { valor: "mayorista", etiqueta: "Mayorista" },
+            ]}
+          />
+          <CampoFiltro<FiltroEstado>
+            id="filtro-estado"
+            titulo="Estado"
+            valor={estado}
+            onCambio={(v) =>
+              cambiar({ estado: v === "finalizada" ? null : v, anuladas: null })
+            }
+            opciones={[
+              { valor: "finalizada", etiqueta: "Finalizadas" },
+              { valor: "anulada", etiqueta: "Solo anuladas" },
+              { valor: "todas", etiqueta: "Todas (incluye anuladas)" },
+            ]}
+          />
+        </PanelFiltros>
         {cliente && (
-          <Badge variant="secondary" className="h-7 gap-1 pr-1">
+          <Badge
+            variant="secondary"
+            className="h-7 gap-1 self-start pr-1 md:self-auto"
+          >
             {cliente.nombre}
             <button
               type="button"
@@ -245,7 +392,7 @@ export function VentasPage() {
               <ReceiptTextIcon />
             </EmptyMedia>
             <EmptyTitle>
-              {filtros.busqueda || clienteId
+              {hayFiltros
                 ? "Ninguna venta coincide"
                 : "No hay ventas en este período"}
             </EmptyTitle>

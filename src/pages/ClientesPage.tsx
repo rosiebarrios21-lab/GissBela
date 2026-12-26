@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 
 import { ConfirmarEliminacion } from "@/components/ConfirmarEliminacion"
+import { CampoFiltro, PanelFiltros } from "@/components/PanelFiltros"
 import {
   useClientes,
   useEliminarCliente,
@@ -54,6 +55,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+
+const FILTROS_CLIENTES = {
+  orden: "nombre",
+  ventas: "todos",
+  telefono: "todos",
+  ruc: "todos",
+}
 
 function normalizar(t: string) {
   return t
@@ -121,6 +129,13 @@ export function ClientesPage() {
   const { data: clientes = [], isPending, error } = useClientes()
   const eliminar = useEliminarCliente()
   const [busqueda, setBusqueda] = React.useState("")
+  const [filtros, setFiltros] = React.useState(FILTROS_CLIENTES)
+  const cambiar = (c: Partial<typeof FILTROS_CLIENTES>) =>
+    setFiltros((f) => ({ ...f, ...c }))
+  const activos =
+    Number(filtros.ventas !== "todos") +
+    Number(filtros.telefono !== "todos") +
+    Number(filtros.ruc !== "todos")
   const [formAbierto, setFormAbierto] = React.useState(false)
   const [editando, setEditando] = React.useState<ClienteConConteo | null>(null)
   const [aEliminar, setAEliminar] = React.useState<ClienteConConteo | null>(
@@ -129,13 +144,30 @@ export function ClientesPage() {
 
   const filtrados = React.useMemo(() => {
     const q = normalizar(busqueda.trim())
-    if (!q) return clientes
-    return clientes.filter((c) =>
-      normalizar(
-        [c.nombre, c.ruc_ci, c.telefono, c.email].filter(Boolean).join(" ")
-      ).includes(q)
-    )
-  }, [clientes, busqueda])
+    const siNo = (f: string, tiene: boolean) =>
+      f === "todos" || (f === "con") === tiene
+    return clientes
+      .filter(
+        (c) =>
+          (!q ||
+            normalizar(
+              [c.nombre, c.ruc_ci, c.telefono, c.email]
+                .filter(Boolean)
+                .join(" ")
+            ).includes(q)) &&
+          siNo(filtros.ventas, c.cantidad_ventas > 0) &&
+          siNo(filtros.telefono, !!c.telefono?.trim()) &&
+          siNo(filtros.ruc, !!c.ruc_ci?.trim())
+      )
+      .sort((a, b) =>
+        filtros.orden === "ventas"
+          ? b.cantidad_ventas - a.cantidad_ventas ||
+            a.nombre.localeCompare(b.nombre, "es")
+          : filtros.orden === "recientes"
+            ? b.creado_en.localeCompare(a.creado_en)
+            : a.nombre.localeCompare(b.nombre, "es")
+      )
+  }, [clientes, busqueda, filtros])
 
   function abrirNuevo() {
     setEditando(null)
@@ -173,6 +205,58 @@ export function ClientesPage() {
             <SearchIcon />
           </InputGroupAddon>
         </InputGroup>
+        <PanelFiltros
+          activos={activos}
+          onLimpiar={() =>
+            cambiar({ ventas: "todos", telefono: "todos", ruc: "todos" })
+          }
+          className="shrink-0 md:mr-auto"
+        >
+          <CampoFiltro
+            id="cli-orden"
+            titulo="Ordenar por"
+            valor={filtros.orden}
+            onCambio={(v) => cambiar({ orden: v })}
+            opciones={[
+              { valor: "nombre", etiqueta: "Nombre (A–Z)" },
+              { valor: "ventas", etiqueta: "Más compras" },
+              { valor: "recientes", etiqueta: "Agregados recientemente" },
+            ]}
+          />
+          <CampoFiltro
+            id="cli-ventas"
+            titulo="Compras"
+            valor={filtros.ventas}
+            onCambio={(v) => cambiar({ ventas: v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              { valor: "con", etiqueta: "Con compras" },
+              { valor: "sin", etiqueta: "Sin compras" },
+            ]}
+          />
+          <CampoFiltro
+            id="cli-telefono"
+            titulo="Teléfono"
+            valor={filtros.telefono}
+            onCambio={(v) => cambiar({ telefono: v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              { valor: "con", etiqueta: "Con teléfono" },
+              { valor: "sin", etiqueta: "Sin teléfono" },
+            ]}
+          />
+          <CampoFiltro
+            id="cli-ruc"
+            titulo="RUC / CI"
+            valor={filtros.ruc}
+            onCambio={(v) => cambiar({ ruc: v })}
+            opciones={[
+              { valor: "todos", etiqueta: "Todos" },
+              { valor: "con", etiqueta: "Con RUC / CI" },
+              { valor: "sin", etiqueta: "Sin RUC / CI" },
+            ]}
+          />
+        </PanelFiltros>
         <Button onClick={abrirNuevo} className="hidden md:inline-flex">
           <PlusIcon data-icon="inline-start" />
           Nuevo cliente
@@ -223,7 +307,9 @@ export function ClientesPage() {
         </Empty>
       ) : filtrados.length === 0 ? (
         <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">
-          Ningún cliente coincide con “{busqueda}”.
+          {busqueda.trim()
+            ? `Ningún cliente coincide con “${busqueda.trim()}”.`
+            : "Ningún cliente coincide con los filtros."}
         </p>
       ) : (
         <>

@@ -12,6 +12,7 @@ import {
 
 import { ConfirmarEliminacion } from "@/components/ConfirmarEliminacion"
 import { EncabezadoOrdenable } from "@/components/EncabezadoOrdenable"
+import { CampoFiltro, PanelFiltros } from "@/components/PanelFiltros"
 import {
   useEliminarMarca,
   useMarcas,
@@ -58,6 +59,7 @@ export function MarcasPage() {
   const { data: marcas, isPending, error } = useMarcas()
   const eliminar = useEliminarMarca()
   const [busqueda, setBusqueda] = React.useState("")
+  const [productos, setProductos] = React.useState("todos")
   const [formAbierto, setFormAbierto] = React.useState(false)
   const [editando, setEditando] = React.useState<MarcaConConteo | null>(null)
   const [aEliminar, setAEliminar] = React.useState<MarcaConConteo | null>(null)
@@ -82,7 +84,12 @@ export function MarcasPage() {
     const q = busqueda.trim().toLowerCase()
     const signo = orden.asc ? 1 : -1
     return (marcas ?? [])
-      .filter((m) => m.nombre.toLowerCase().includes(q))
+      .filter(
+        (m) =>
+          m.nombre.toLowerCase().includes(q) &&
+          (productos === "todos" ||
+            (productos === "con") === m.cantidad_productos > 0)
+      )
       .sort((a, b) => {
         const r =
           orden.columna === "cantidad_productos"
@@ -96,7 +103,7 @@ export function MarcasPage() {
             (orden.columna === "nombre" ? signo : 1)
         )
       })
-  }, [marcas, busqueda, orden])
+  }, [marcas, busqueda, orden, productos])
 
   function abrirNueva() {
     setEditando(null)
@@ -135,6 +142,42 @@ export function MarcasPage() {
             <SearchIcon />
           </InputGroupAddon>
         </InputGroup>
+        <PanelFiltros
+          activos={Number(productos !== "todos")}
+          onLimpiar={() => setProductos("todos")}
+          className="shrink-0 md:mr-auto"
+        >
+          <CampoFiltro
+            id="marca-orden"
+            titulo="Ordenar por"
+            valor={`${orden.columna}:${orden.asc ? "asc" : "desc"}`}
+            onCambio={(v) => {
+              const [columna, dir] = v.split(":")
+              setOrden({ columna: columna as OrdenMarca, asc: dir === "asc" })
+            }}
+            opciones={[
+              { valor: "nombre:asc", etiqueta: "Nombre (A–Z)" },
+              { valor: "nombre:desc", etiqueta: "Nombre (Z–A)" },
+              { valor: "cantidad_productos:desc", etiqueta: "Más productos" },
+              { valor: "cantidad_productos:asc", etiqueta: "Menos productos" },
+              {
+                valor: "actualizado_en:desc",
+                etiqueta: "Modificadas recientemente",
+              },
+            ]}
+          />
+          <CampoFiltro
+            id="marca-productos"
+            titulo="Productos"
+            valor={productos}
+            onCambio={setProductos}
+            opciones={[
+              { valor: "todos", etiqueta: "Todas" },
+              { valor: "con", etiqueta: "Con productos" },
+              { valor: "sin", etiqueta: "Sin productos" },
+            ]}
+          />
+        </PanelFiltros>
         <Button onClick={abrirNueva} className="hidden md:inline-flex">
           <PlusIcon data-icon="inline-start" />
           Nueva marca
@@ -220,7 +263,9 @@ export function MarcasPage() {
                     colSpan={4}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    Ninguna marca coincide con “{busqueda}”.
+                    {busqueda.trim()
+                      ? `Ninguna marca coincide con “${busqueda.trim()}”.`
+                      : "Ninguna marca coincide con los filtros."}
                   </TableCell>
                 </TableRow>
               ) : (

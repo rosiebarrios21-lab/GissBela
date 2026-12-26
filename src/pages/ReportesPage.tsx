@@ -1,12 +1,21 @@
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
+  CalendarRangeIcon,
   ChartColumnIcon,
   Table2Icon,
   TrendingDownIcon,
   TrendingUpIcon,
 } from "lucide-react"
 
+import {
+  CampoFechas,
+  CampoFiltro,
+  PanelFiltros,
+} from "@/components/PanelFiltros"
+import { useMarcas } from "@/features/marcas/api"
+import { categorias } from "@/features/productos/categorias"
+import { metodosPago, metodosPagoDisponibles } from "@/features/ventas/api"
 import { supabase } from "@/lib/supabase"
 import { formatoGs, formatoMiles, mensajeDeError } from "@/lib/formato"
 import { cn } from "@/lib/utils"
@@ -35,30 +44,64 @@ type Resumen = {
 type Dia = { dia: string; ventas: number; vendido: number; ganancia: number }
 type Reporte = {
   hoy: string
-  periodos: Record<Periodo, Resumen>
+  por_producto: boolean
+  periodos: Record<Periodo, Resumen> & { rango?: Resumen }
   dias: Dia[]
 }
 
 const PERIODOS = ["hoy", "semana", "mes", "total"] as const
 type Periodo = (typeof PERIODOS)[number]
-const nombres: Record<Periodo, string> = {
+const nombres: Record<Periodo | "rango", string> = {
   hoy: "Hoy",
   semana: "Últimos 7 días",
   mes: "Este mes",
   total: "Total",
+  rango: "Fechas elegidas",
 }
 
-function useReporte() {
+type Filtros = {
+  desde: string
+  hasta: string
+  pago: string
+  precio: string
+  entrega: string
+  marca: string
+  categoria: string
+}
+const SIN_FILTROS: Filtros = {
+  desde: "",
+  hasta: "",
+  pago: "todos",
+  precio: "todos",
+  entrega: "todos",
+  marca: "todos",
+  categoria: "todos",
+}
+const valor = (v: string) => (v && v !== "todos" ? v : undefined)
+
+function useReporte(f: Filtros) {
   return useQuery({
-    queryKey: ["reporte-ventas"],
+    // La clave empieza igual para que registrar/anular una venta la refresque
+    queryKey: ["reporte-ventas", f],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("reporte_ventas")
+      const { data, error } = await supabase.rpc("reporte_ventas", {
+        p_desde: valor(f.desde),
+        p_hasta: valor(f.hasta),
+        p_metodo_pago: valor(f.pago),
+        p_tipo_precio: valor(f.precio),
+        p_entrega: valor(f.entrega),
+        p_marca_id: valor(f.marca) ? Number(f.marca) : undefined,
+        p_categoria: valor(f.categoria),
+      })
       if (error) throw error
       return data as unknown as Reporte
     },
+    placeholderData: (anterior) => anterior,
     refetchOnWindowFocus: true,
   })
 }
+
+const fechaCorta = (iso: string) => iso.split("-").reverse().join("/")
 
 /** "2026-12-26" -> fecha local (sin correr por zona horaria). */
 const fecha = (iso: string) => {
@@ -81,8 +124,29 @@ const margen = (r: Resumen) =>
 // ---------------------------------------------------------------------------
 
 export function ReportesPage() {
-  const { data, isPending, isError, error, refetch } = useReporte()
-  const [periodo, setPeriodo] = React.useState<Periodo>("hoy")
+  const [filtros, setFiltros] = React.useState<Filtros>(SIN_FILTROS)
+  const [conFechas, setConFechas] = React.useState(false)
+  const { data, isPending, isError, error, refetch, isFetching } =
+    useReporte(filtros)
+  const [elegido, setPeriodo] = React.useState<Periodo | "rango">("hoy")
+  const { data: marcas } = useMarcas()
+  const cambiar = (c: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...c }))
+  const hayRango = !!(filtros.desde || filtros.hasta)
+  // Sin fechas elegidas no hay periodo "rango"
+  const periodo = elegido === "rango" && !hayRango ? "hoy" : elegido
+  const activos =
+    Number(filtros.pago !== "todos") +
+    Number(filtros.precio !== "todos") +
+    Number(filtros.entrega !== "todos") +
+    Number(filtros.marca !== "todos") +
+    Number(filtros.categoria !== "todos")
+  const textoRango = hayRango
+    ? filtros.desde && filtros.hasta
+      ? `${fechaCorta(filtros.desde)} – ${fechaCorta(filtros.hasta)}`
+      : filtros.desde
+        ? `desde el ${fechaCorta(filtros.desde)}`
+        : `hasta el ${fechaCorta(filtros.hasta)}`
+    : ""
 
   if (isError) {
     return (
@@ -111,61 +175,149 @@ export function ReportesPage() {
 
   return (
     <div className="flex flex-col gap-5">
+      {/* Filtros */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <PanelFiltros
+            activos={activos}
+            onLimpiar={() =>
+              cambiar({
+                pago: "todos",
+                precio: "todos",
+                entrega: "todos",
+                marca: "todos",
+                categoria: "todos",
+              })
+            }
+          >
+            <CampoFiltro
+              id="rep-categoria"
+              titulo="Categoría"
+              valor={filtros.categoria}
+              onCambio={(v) => cambiar({ categoria: v })}
+              opciones={[
+                { valor: "todos", etiqueta: "Todas" },
+                ...categorias.map((c) => ({
+                  valor: c.valor,
+                  etiqueta: c.nombre,
+                })),
+                { valor: "ninguna", etiqueta: "Sin categoría" },
+              ]}
+            />
+            <CampoFiltro
+              id="rep-marca"
+              titulo="Marca"
+              valor={filtros.marca}
+              onCambio={(v) => cambiar({ marca: v })}
+              opciones={[
+                { valor: "todos", etiqueta: "Todas" },
+                ...(marcas ?? []).map((m) => ({
+                  valor: String(m.id),
+                  etiqueta: m.nombre,
+                })),
+              ]}
+            />
+            <CampoFiltro
+              id="rep-pago"
+              titulo="Método de pago"
+              valor={filtros.pago}
+              onCambio={(v) => cambiar({ pago: v })}
+              opciones={[
+                { valor: "todos", etiqueta: "Todos" },
+                ...metodosPagoDisponibles.map((m) => ({
+                  valor: m,
+                  etiqueta: metodosPago[m],
+                })),
+              ]}
+            />
+            <CampoFiltro
+              id="rep-precio"
+              titulo="Tipo de precio"
+              valor={filtros.precio}
+              onCambio={(v) => cambiar({ precio: v })}
+              opciones={[
+                { valor: "todos", etiqueta: "Todos" },
+                { valor: "minorista", etiqueta: "Minorista" },
+                { valor: "mayorista", etiqueta: "Mayorista" },
+              ]}
+            />
+            <CampoFiltro
+              id="rep-entrega"
+              titulo="Entrega"
+              valor={filtros.entrega}
+              onCambio={(v) => cambiar({ entrega: v })}
+              opciones={[
+                { valor: "todos", etiqueta: "Todas" },
+                { valor: "envio", etiqueta: "Con envío" },
+                { valor: "local", etiqueta: "Retira en el local" },
+              ]}
+            />
+          </PanelFiltros>
+          <Button
+            variant={conFechas || hayRango ? "secondary" : "outline"}
+            aria-pressed={conFechas || hayRango}
+            onClick={() => {
+              if (conFechas || hayRango) {
+                setConFechas(false)
+                cambiar({ desde: "", hasta: "" })
+              } else setConFechas(true)
+            }}
+          >
+            <CalendarRangeIcon data-icon="inline-start" />
+            {hayRango ? "Quitar fechas" : "Elegir fechas"}
+          </Button>
+          {isFetching && !isPending && (
+            <span className="text-xs text-muted-foreground">Actualizando…</span>
+          )}
+        </div>
+        {(conFechas || hayRango) && (
+          <div className="max-w-sm">
+            <CampoFechas
+              desde={filtros.desde}
+              hasta={filtros.hasta}
+              onCambio={(desde, hasta) => {
+                cambiar({ desde, hasta })
+                if (desde || hasta) setPeriodo("rango")
+              }}
+            />
+          </div>
+        )}
+        {data?.por_producto && (
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            Filtrado por {filtros.categoria !== "todos" ? "categoría" : "marca"}
+            : se cuentan solo esos productos, con su parte del descuento de cada
+            venta. El envío no se incluye.
+          </p>
+        )}
+      </div>
+
       {/* Los cuatro periodos de un vistazo; tocar uno muestra su detalle */}
       <div
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
         role="radiogroup"
         aria-label="Período del reporte"
       >
+        {hayRango && (
+          <TarjetaPeriodo
+            className="col-span-2 lg:col-span-4"
+            nombre={nombres.rango}
+            subtitulo={textoRango}
+            r={data?.periodos.rango}
+            activo={periodo === "rango"}
+            onElegir={() => setPeriodo("rango")}
+          />
+        )}
         {PERIODOS.map((p) => {
           const r = data?.periodos[p]
-          const activo = periodo === p
           return (
-            <button
+            <TarjetaPeriodo
               key={p}
-              type="button"
-              role="radio"
-              aria-checked={activo}
-              onClick={() => setPeriodo(p)}
-              className={cn(
-                "flex flex-col gap-1 rounded-xl border bg-card p-3 text-left transition-colors outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50",
-                activo && "border-primary ring-1 ring-primary"
-              )}
-            >
-              <span className="flex flex-col">
-                <span
-                  className={cn(
-                    "text-sm font-semibold",
-                    activo && "text-primary"
-                  )}
-                >
-                  {nombres[p]}
-                </span>
-                <span className="truncate text-[0.7rem] text-muted-foreground first-letter:uppercase">
-                  {subtitulo(p) || " "}
-                </span>
-              </span>
-              <span className="mt-1 text-xs text-muted-foreground">
-                Vendido
-              </span>
-              {r ? (
-                <span className="font-heading text-xl leading-tight font-bold tabular-nums">
-                  {formatoGs(r.vendido)}
-                </span>
-              ) : (
-                <Skeleton className="h-6 w-24" />
-              )}
-              {r ? (
-                <Resultado valor={r.ganancia} chico />
-              ) : (
-                <Skeleton className="h-4 w-20" />
-              )}
-              <span className="text-xs text-muted-foreground">
-                {r
-                  ? `${formatoMiles(r.ventas)} ${r.ventas === 1 ? "venta" : "ventas"}`
-                  : " "}
-              </span>
-            </button>
+              nombre={nombres[p]}
+              subtitulo={subtitulo(p)}
+              r={r}
+              activo={periodo === p}
+              onElegir={() => setPeriodo(p)}
+            />
           )
         })}
       </div>
@@ -173,10 +325,26 @@ export function ReportesPage() {
       {isPending || !data ? (
         <Skeleton className="h-64 w-full rounded-xl" />
       ) : (
-        <Detalle titulo={nombres[periodo]} r={data.periodos[periodo]} />
+        <Detalle
+          titulo={
+            periodo === "rango"
+              ? `${nombres.rango} · ${textoRango}`
+              : nombres[periodo]
+          }
+          r={data.periodos[periodo] ?? data.periodos.hoy}
+        />
       )}
 
-      {data && <GraficoDias dias={data.dias} />}
+      {data && data.dias.length > 0 && (
+        <GraficoDias
+          dias={data.dias}
+          titulo={
+            hayRango
+              ? `${fechaCorta(data.dias[0].dia)} – ${fechaCorta(data.dias[data.dias.length - 1].dia)}`
+              : "Últimos 30 días"
+          }
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         <strong>Vendido</strong>: lo cobrado por productos, ya con descuentos
@@ -189,6 +357,63 @@ export function ReportesPage() {
 }
 
 // ---------------------------------------------------------------------------
+
+function TarjetaPeriodo({
+  nombre,
+  subtitulo,
+  r,
+  activo,
+  onElegir,
+  className,
+}: {
+  nombre: string
+  subtitulo: string
+  r: Resumen | undefined
+  activo: boolean
+  onElegir: () => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={activo}
+      onClick={onElegir}
+      className={cn(
+        "flex flex-col gap-1 rounded-xl border bg-card p-3 text-left transition-colors outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50",
+        activo && "border-primary ring-1 ring-primary",
+        className
+      )}
+    >
+      <span className="flex flex-col">
+        <span className={cn("text-sm font-semibold", activo && "text-primary")}>
+          {nombre}
+        </span>
+        <span className="truncate text-[0.7rem] text-muted-foreground first-letter:uppercase">
+          {subtitulo || " "}
+        </span>
+      </span>
+      <span className="mt-1 text-xs text-muted-foreground">Vendido</span>
+      {r ? (
+        <span className="font-heading text-xl leading-tight font-bold tabular-nums">
+          {formatoGs(r.vendido)}
+        </span>
+      ) : (
+        <Skeleton className="h-6 w-24" />
+      )}
+      {r ? (
+        <Resultado valor={r.ganancia} chico />
+      ) : (
+        <Skeleton className="h-4 w-20" />
+      )}
+      <span className="text-xs text-muted-foreground">
+        {r
+          ? `${formatoMiles(r.ventas)} ${r.ventas === 1 ? "venta" : "ventas"}`
+          : " "}
+      </span>
+    </button>
+  )
+}
 
 /** Ganancia o perdida: color + icono + palabra (nunca solo color). */
 function Resultado({ valor, chico }: { valor: number; chico?: boolean }) {
@@ -318,7 +543,7 @@ function Detalle({ titulo, r }: { titulo: string; r: Resumen }) {
 // ---------------------------------------------------------------------------
 // Ventas por dia (ultimos 30): una sola serie, barras con tooltip y vista tabla
 
-function GraficoDias({ dias }: { dias: Dia[] }) {
+function GraficoDias({ dias, titulo }: { dias: Dia[]; titulo: string }) {
   const [tabla, setTabla] = React.useState(false)
   const [activo, setActivo] = React.useState<number | null>(null)
   const maximo = Math.max(1, ...dias.map((d) => d.vendido))
@@ -333,7 +558,7 @@ function GraficoDias({ dias }: { dias: Dia[] }) {
             Vendido por día
           </h2>
           <p className="text-xs text-muted-foreground">
-            Últimos 30 días · {formatoGs(total)}
+            {titulo} · {formatoGs(total)}
           </p>
         </div>
         <Button

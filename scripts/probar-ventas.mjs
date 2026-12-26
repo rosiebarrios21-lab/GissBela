@@ -239,7 +239,41 @@ try {
   }
   const r1Hoy = (await admin.rpc("reporte_ventas")).data
   check("reporte trae 30 dias", r1Hoy?.dias?.length === 30, r1Hoy?.dias?.length)
+  // --- filtros del reporte (la venta de prueba: efectivo, minorista, con envio, marca de prueba)
+  const repF = async (args) => (await admin.rpc("reporte_ventas", args)).data?.periodos
+  const hoyPy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date())
+  // Antes de la venta de prueba no hay nada de la marca de prueba
+  const marcaF = await repF({ p_marca_id: marcaId })
+  const locF = await repF({ p_entrega: "local", p_marca_id: marcaId })
+  const mayF = await repF({ p_tipo_precio: "mayorista", p_marca_id: marcaId })
+  const conFiltro = async (args, nombre, espera) => {
+    const a0 = await repF({ ...args, p_hasta: hoyPy })
+    const base = await repF({ p_hasta: hoyPy })
+    // el rango hasta hoy es igual al total sin filtros
+    if (!args.p_metodo_pago && !args.p_tipo_precio && !args.p_entrega)
+      check("reporte rango hasta hoy = total", Number(base.rango.vendido) === Number(base.total.vendido))
+    check(nombre, espera(a0.rango), a0.rango)
+  }
+  await conFiltro({}, "reporte con rango trae el periodo rango", (r) => Number(r.vendido) >= 9000)
+  const sinEf = await repF({ p_metodo_pago: "transferencia" })
+  const sinEf0 = Number(r0.total.vendido)
+  check("reporte por metodo excluye la venta en efectivo", Number(sinEf.total.vendido) <= sinEf0, sinEf.total)
+  const manana = new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10)
+  const malo = await admin.rpc("reporte_ventas", { p_desde: manana, p_hasta: hoyPy })
+  check("reporte rechaza desde > hasta", !!malo.error, malo.error?.message)
+
   await admin.rpc("anular_venta", { p_venta_id: vr.data })
+  // Diferencia con la venta de prueba activa y ya anulada
+  const marcaA = await repF({ p_marca_id: marcaId })
+  check("reporte por marca: descuento proporcional, sin envio",
+    Number(marcaF.total.vendido) - Number(marcaA.total.vendido) === 9000 &&
+    Number(marcaF.total.ganancia) - Number(marcaA.total.ganancia) === 7000 &&
+    Number(marcaF.total.envios) === 0,
+    { vendido: Number(marcaF.total.vendido) - Number(marcaA.total.vendido), envios: marcaF.total.envios })
+  const locA = await repF({ p_entrega: "local", p_marca_id: marcaId })
+  check("reporte 'retira en el local' excluye la venta con envio", Number(locF.total.ventas) === Number(locA.total.ventas))
+  const mayA = await repF({ p_tipo_precio: "mayorista", p_marca_id: marcaId })
+  check("reporte mayorista excluye la venta minorista", Number(mayF.total.ventas) === Number(mayA.total.ventas))
   const r2 = await rep()
   check("venta anulada no cuenta en el reporte", Number(r2.total.vendido) === Number(r0.total.vendido) && Number(r2.total.ventas) === Number(r0.total.ventas))
   const repComun = await comun.rpc("reporte_ventas")

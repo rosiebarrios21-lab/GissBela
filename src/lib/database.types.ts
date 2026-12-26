@@ -367,7 +367,18 @@ export type Database = {
         }
         Returns: number
       }
-      reporte_ventas: { Args: Record<PropertyKey, never>; Returns: Json }
+      reporte_ventas: {
+        Args: {
+          p_categoria?: string
+          p_desde?: string
+          p_entrega?: string
+          p_hasta?: string
+          p_marca_id?: number
+          p_metodo_pago?: string
+          p_tipo_precio?: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

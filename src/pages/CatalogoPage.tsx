@@ -64,6 +64,17 @@ const normalizar = (t: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
 
+/** Rangos de precio minorista para el filtro del catalogo. */
+const RANGOS_PRECIO = {
+  [TODAS]: { etiqueta: "Todos los precios", min: 0, max: Infinity },
+  "hasta-20": { etiqueta: "Hasta ₲ 20.000", min: 0, max: 20000 },
+  "20-50": { etiqueta: "₲ 20.000 a 50.000", min: 20001, max: 50000 },
+  "mas-50": { etiqueta: "Más de ₲ 50.000", min: 50001, max: Infinity },
+} as const
+type RangoPrecio = keyof typeof RANGOS_PRECIO
+const enRango = (precio: number, r: RangoPrecio) =>
+  precio >= RANGOS_PRECIO[r].min && precio <= RANGOS_PRECIO[r].max
+
 function mensajeConsulta(p: ProductoCatalogo, tono?: string | null) {
   const que = tono ? `${p.nombre} (tono ${tono})` : p.nombre
   return `¡Hola! Quiero consultar por: ${que}\n${enlaceCatalogo(p.id)}`
@@ -105,6 +116,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
   const [marca, setMarca] = React.useState(TODAS)
   const [categoria, setCategoria] = React.useState<string | null>(null)
   const [orden, setOrden] = React.useState<Orden>("nombre")
+  const [precio, setPrecio] = React.useState<RangoPrecio>(TODAS)
 
   React.useEffect(() => {
     if (enPanel) return
@@ -129,6 +141,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
       (p) =>
         (marca === TODAS || p.marca === marca) &&
         (!categoria || p.categoria === categoria) &&
+        enRango(p.precio_minorista, precio) &&
         (!q ||
           normalizar(
             `${p.nombre} ${p.marca ?? ""} ${p.descripcion ?? ""} ${p.tonos.join(" ")}`
@@ -147,7 +160,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
         )
       return porNombre(a, b)
     })
-  }, [productos, texto, marca, categoria, orden])
+  }, [productos, texto, marca, categoria, precio, orden])
 
   // Solo las categorias que tienen productos
   const categoriasConProductos = React.useMemo(
@@ -175,7 +188,8 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
       { replace: !id, preventScrollReset: true }
     )
 
-  const hayFiltros = texto.trim() !== "" || marca !== TODAS || !!categoria
+  const hayFiltros =
+    texto.trim() !== "" || marca !== TODAS || !!categoria || precio !== TODAS
   const whatsappGeneral = enlaceWhatsapp(
     config.whatsapp,
     `¡Hola! Vi el catálogo de ${negocio.nombre} y quiero hacer una consulta.`
@@ -293,10 +307,10 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
           enPanel ? "top-[calc(3.5rem+env(safe-area-inset-top))]" : "top-0"
         )}
       >
-        <div className="mx-auto flex max-w-6xl gap-2 px-4 py-3">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-2 px-4 py-3 sm:flex">
           <Select value={marca} onValueChange={setMarca}>
             <SelectTrigger
-              className="min-w-0 flex-1 bg-card sm:max-w-56"
+              className="col-span-2 w-full min-w-0 flex-1 bg-card sm:max-w-56"
               aria-label="Marca"
             >
               <SelectValue />
@@ -310,9 +324,27 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
               ))}
             </SelectContent>
           </Select>
+          <Select
+            value={precio}
+            onValueChange={(v) => setPrecio(v as RangoPrecio)}
+          >
+            <SelectTrigger
+              className="w-full min-w-0 flex-1 bg-card sm:max-w-48"
+              aria-label="Precio"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(RANGOS_PRECIO).map(([valor, r]) => (
+                <SelectItem key={valor} value={valor}>
+                  {r.etiqueta}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
             <SelectTrigger
-              className="min-w-0 flex-1 bg-card sm:max-w-48"
+              className="w-full min-w-0 flex-1 bg-card sm:max-w-48"
               aria-label="Ordenar por"
             >
               <SelectValue />
@@ -360,6 +392,7 @@ export function CatalogoPage({ enPanel = false }: { enPanel?: boolean }) {
                     setTexto("")
                     setMarca(TODAS)
                     setCategoria(null)
+                    setPrecio(TODAS)
                   }}
                 >
                   <XIcon data-icon="inline-start" />

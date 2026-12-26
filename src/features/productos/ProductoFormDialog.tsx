@@ -1,0 +1,391 @@
+import * as React from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+import { toast } from "sonner"
+import { PlusIcon, TriangleAlertIcon } from "lucide-react"
+
+import { useMarcas } from "@/features/marcas/api"
+import { MarcaFormDialog } from "@/features/marcas/MarcaFormDialog"
+import {
+  useGuardarProducto,
+  type CambioFoto,
+  type ProductoConMarca,
+} from "@/features/productos/api"
+import { FotoInput } from "@/features/productos/FotoInput"
+import { NumeroInput } from "@/features/productos/NumeroInput"
+import { mensajeDeError } from "@/lib/formato"
+import { urlFoto } from "@/lib/supabase"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
+
+/** Entero >= 0 obligatorio. Acepta null en el formulario y muestra `mensaje`. */
+function entero(mensaje: string) {
+  return z
+    .number()
+    .int()
+    .min(0, "No puede ser negativo")
+    .max(Number.MAX_SAFE_INTEGER)
+    .nullable()
+    .transform((v, ctx) => {
+      if (v === null) {
+        ctx.addIssue({ code: "custom", message: mensaje })
+        return z.NEVER
+      }
+      return v
+    })
+}
+
+const esquema = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .min(1, "Ingresá un nombre")
+    .max(200, "Máximo 200 caracteres"),
+  descripcion: z
+    .string()
+    .trim()
+    .max(5000, "Máximo 5000 caracteres")
+    .transform((v) => v || null),
+  marca_id: z
+    .number()
+    .nullable()
+    .transform((v, ctx) => {
+      if (v === null) {
+        ctx.addIssue({ code: "custom", message: "Elegí una marca" })
+        return z.NEVER
+      }
+      return v
+    }),
+  precio_compra: entero("Ingresá el precio de compra"),
+  precio_minorista: entero("Ingresá el precio minorista"),
+  precio_mayorista: entero("Ingresá el precio mayorista"),
+  stock: entero("Ingresá el stock"),
+})
+
+type Entrada = z.input<typeof esquema>
+type Salida = z.output<typeof esquema>
+
+const vacio: Entrada = {
+  nombre: "",
+  descripcion: "",
+  marca_id: null,
+  precio_compra: null,
+  precio_minorista: null,
+  precio_mayorista: null,
+  stock: 0,
+}
+
+type Props = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  producto?: ProductoConMarca | null
+}
+
+export function ProductoFormDialog({ open, onOpenChange, producto }: Props) {
+  const guardar = useGuardarProducto()
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !guardar.isPending && onOpenChange(o)}
+    >
+      <DialogContent
+        className="top-0 left-0 h-dvh max-h-dvh max-w-full translate-x-0 translate-y-0 overflow-y-auto rounded-none pt-[max(1rem,env(safe-area-inset-top))] sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90svh] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pt-4"
+        // En pantallas tactiles no enfocar el primer campo: abriria el teclado de golpe.
+        onOpenAutoFocus={(e) => {
+          if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault()
+        }}
+      >
+        {/* El contenido se monta al abrir: el formulario arranca siempre limpio. */}
+        <ProductoForm
+          producto={producto}
+          guardar={guardar}
+          onCerrar={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ProductoForm({
+  producto,
+  guardar,
+  onCerrar,
+}: {
+  producto?: ProductoConMarca | null
+  guardar: ReturnType<typeof useGuardarProducto>
+  onCerrar: () => void
+}) {
+  const { data: marcas = [] } = useMarcas()
+  const [foto, setFoto] = React.useState<CambioFoto>({ tipo: "mantener" })
+  const [errorFoto, setErrorFoto] = React.useState<string | null>(null)
+  const [nuevaMarcaAbierta, setNuevaMarcaAbierta] = React.useState(false)
+
+  const form = useForm<Entrada, unknown, Salida>({
+    resolver: zodResolver(esquema),
+    defaultValues: producto
+      ? {
+          nombre: producto.nombre,
+          descripcion: producto.descripcion ?? "",
+          marca_id: producto.marca_id,
+          precio_compra: producto.precio_compra,
+          precio_minorista: producto.precio_minorista,
+          precio_mayorista: producto.precio_mayorista,
+          stock: producto.stock,
+        }
+      : vacio,
+  })
+
+  const [compra, minorista, mayorista] = useWatch({
+    control: form.control,
+    name: ["precio_compra", "precio_minorista", "precio_mayorista"],
+  })
+  const avisos: string[] = []
+  if (compra !== null && minorista !== null && minorista < compra)
+    avisos.push("El precio minorista es menor al de compra.")
+  if (compra !== null && mayorista !== null && mayorista < compra)
+    avisos.push("El precio mayorista es menor al de compra.")
+  if (minorista !== null && mayorista !== null && mayorista > minorista)
+    avisos.push("El precio mayorista es mayor al minorista.")
+
+  const onSubmit = form.handleSubmit(async (datos) => {
+    try {
+      await guardar.mutateAsync({
+        id: producto?.id,
+        datos,
+        foto,
+        fotoAnterior: producto?.foto_path,
+      })
+      toast.success(producto ? "Producto actualizado" : "Producto creado")
+      onCerrar()
+    } catch (e) {
+      toast.error(mensajeDeError(e))
+    }
+  })
+
+  const { errors, isSubmitting } = form.formState
+
+  return (
+    <>
+      <form onSubmit={onSubmit} noValidate>
+        <DialogHeader>
+          <DialogTitle>
+            {producto ? "Editar producto" : "Nuevo producto"}
+          </DialogTitle>
+          <DialogDescription>
+            Los precios se cargan en guaraníes, sin decimales.
+          </DialogDescription>
+        </DialogHeader>
+
+        <FieldGroup className="py-4">
+          <Field data-invalid={!!errors.nombre || undefined}>
+            <FieldLabel htmlFor="producto-nombre">Nombre</FieldLabel>
+            <Input
+              id="producto-nombre"
+              autoComplete="off"
+              aria-invalid={!!errors.nombre}
+              {...form.register("nombre")}
+            />
+            <FieldError errors={[errors.nombre]} />
+          </Field>
+
+          <Controller
+            control={form.control}
+            name="marca_id"
+            render={({ field, fieldState }) => {
+              const seleccionada =
+                marcas.find((m) => m.id === field.value) ?? null
+              return (
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="producto-marca">Marca</FieldLabel>
+                  <div className="flex gap-2">
+                    <Combobox
+                      items={marcas}
+                      value={seleccionada}
+                      onValueChange={(m) => field.onChange(m?.id ?? null)}
+                      itemToStringLabel={(m) => m.nombre}
+                      isItemEqualToValue={(a, b) => a.id === b.id}
+                    >
+                      <ComboboxInput
+                        id="producto-marca"
+                        className="flex-1"
+                        placeholder="Buscar marca..."
+                        aria-invalid={fieldState.invalid}
+                        onBlur={field.onBlur}
+                      />
+                      <ComboboxContent>
+                        <ComboboxEmpty>
+                          No hay marcas con ese nombre.
+                        </ComboboxEmpty>
+                        <ComboboxList>
+                          {(m: (typeof marcas)[number]) => (
+                            <ComboboxItem key={m.id} value={m}>
+                              {m.nombre}
+                            </ComboboxItem>
+                          )}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setNuevaMarcaAbierta(true)}
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      Nueva
+                    </Button>
+                  </div>
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )
+            }}
+          />
+
+          <Field data-invalid={!!errors.descripcion || undefined}>
+            <FieldLabel htmlFor="producto-descripcion">Descripción</FieldLabel>
+            <Textarea
+              id="producto-descripcion"
+              rows={3}
+              aria-invalid={!!errors.descripcion}
+              {...form.register("descripcion")}
+            />
+            <FieldError errors={[errors.descripcion]} />
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["precio_compra", "Precio de compra"],
+                ["precio_minorista", "Precio minorista"],
+                ["precio_mayorista", "Precio mayorista"],
+              ] as const
+            ).map(([nombre, etiqueta]) => (
+              <Controller
+                key={nombre}
+                control={form.control}
+                name={nombre}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor={`producto-${nombre}`}>
+                      {etiqueta}
+                    </FieldLabel>
+                    <NumeroInput
+                      id={`producto-${nombre}`}
+                      prefijo="₲"
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldError errors={[fieldState.error]} />
+                  </Field>
+                )}
+              />
+            ))}
+          </div>
+
+          {avisos.length > 0 && (
+            <Alert>
+              <TriangleAlertIcon />
+              <AlertDescription>
+                {avisos.join(" ")} Podés guardar igual si es correcto.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <Controller
+            control={form.control}
+            name="stock"
+            render={({ field, fieldState }) => (
+              <Field
+                data-invalid={fieldState.invalid || undefined}
+                className="sm:max-w-48"
+              >
+                <FieldLabel htmlFor="producto-stock">Stock</FieldLabel>
+                <NumeroInput
+                  id="producto-stock"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+
+          <Field data-invalid={!!errorFoto || undefined}>
+            <FieldLabel htmlFor="producto-foto">Foto</FieldLabel>
+            <FotoInput
+              id="producto-foto"
+              urlActual={urlFoto(producto?.foto_path)}
+              value={foto}
+              onChange={(c) => {
+                setErrorFoto(null)
+                setFoto(c)
+              }}
+              onError={setErrorFoto}
+            />
+            {errorFoto ? (
+              <FieldError>{errorFoto}</FieldError>
+            ) : (
+              <FieldDescription>
+                JPG, PNG o WebP. Se achica automáticamente antes de subirla.
+              </FieldDescription>
+            )}
+          </Field>
+        </FieldGroup>
+
+        <DialogFooter className="sticky -bottom-4 flex-row bg-popover pb-[max(1rem,env(safe-area-inset-bottom))] *:flex-1 sm:bg-muted/50 sm:pb-4 sm:*:flex-none">
+          <DialogClose asChild>
+            <Button type="button" variant="outline" disabled={isSubmitting}>
+              Cancelar
+            </Button>
+          </DialogClose>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Spinner data-icon="inline-start" />}
+            Guardar
+          </Button>
+        </DialogFooter>
+      </form>
+
+      <MarcaFormDialog
+        open={nuevaMarcaAbierta}
+        onOpenChange={setNuevaMarcaAbierta}
+        onGuardada={(m) =>
+          form.setValue("marca_id", m.id, {
+            shouldValidate: true,
+            shouldDirty: true,
+          })
+        }
+      />
+    </>
+  )
+}

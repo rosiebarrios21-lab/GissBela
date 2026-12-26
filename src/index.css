@@ -1,0 +1,188 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/josefin-sans";
+@import "@fontsource/kaushan-script/latin-400.css";
+@import "@fontsource/bagel-fat-one/latin-400.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: "Josefin Sans Variable", var(--font-sans);
+  --font-giss: "Bagel Fat One", var(--font-sans);
+  --font-bela: "Kaushan Script", cursive;
+  --font-sans: "Geist Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Paleta GissBela (sacada del logo):
+   rojo #A2161A · bordo #570304 · marfil #F2EEE3 · negro #010000 */
+:root {
+  --background: oklch(0.98 0.009 84.6);
+  --foreground: oklch(0.184 0.019 19);
+  --card: oklch(0.995 0.004 85);
+  --card-foreground: oklch(0.184 0.019 19);
+  --popover: oklch(0.995 0.004 85);
+  --popover-foreground: oklch(0.184 0.019 19);
+  --primary: oklch(0.458 0.173 26.6);
+  --primary-foreground: oklch(0.98 0.009 84.6);
+  --secondary: oklch(0.949 0.015 90.2);
+  --secondary-foreground: oklch(0.29 0.115 27.9);
+  --muted: oklch(0.955 0.012 85);
+  --muted-foreground: oklch(0.48 0.035 30);
+  --accent: oklch(0.935 0.028 32);
+  --accent-foreground: oklch(0.29 0.115 27.9);
+  --destructive: oklch(0.52 0.21 24);
+  --border: oklch(0.895 0.02 60);
+  --input: oklch(0.88 0.022 55);
+  --ring: oklch(0.458 0.173 26.6);
+  --chart-1: oklch(0.458 0.173 26.6);
+  --chart-2: oklch(0.29 0.115 27.9);
+  --chart-3: oklch(0.62 0.16 26);
+  --chart-4: oklch(0.78 0.08 40);
+  --chart-5: oklch(0.184 0.019 19);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.235 0.085 27);
+  --sidebar-foreground: oklch(0.949 0.015 90.2);
+  --sidebar-primary: oklch(0.537 0.19 25.3);
+  --sidebar-primary-foreground: oklch(0.98 0.009 84.6);
+  --sidebar-accent: oklch(0.315 0.105 27);
+  --sidebar-accent-foreground: oklch(0.98 0.009 84.6);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.537 0.19 25.3);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.155 0.02 20);
+  --foreground: oklch(0.949 0.015 90.2);
+  --card: oklch(0.2 0.026 22);
+  --card-foreground: oklch(0.949 0.015 90.2);
+  --popover: oklch(0.2 0.026 22);
+  --popover-foreground: oklch(0.949 0.015 90.2);
+  --primary: oklch(0.56 0.19 25.5);
+  --primary-foreground: oklch(0.98 0.009 84.6);
+  --secondary: oklch(0.27 0.045 25);
+  --secondary-foreground: oklch(0.949 0.015 90.2);
+  --muted: oklch(0.25 0.03 24);
+  --muted-foreground: oklch(0.74 0.03 60);
+  --accent: oklch(0.29 0.065 26);
+  --accent-foreground: oklch(0.949 0.015 90.2);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.56 0.19 25.5);
+  --chart-1: oklch(0.56 0.19 25.5);
+  --chart-2: oklch(0.78 0.08 40);
+  --chart-3: oklch(0.42 0.15 27);
+  --chart-4: oklch(0.949 0.015 90.2);
+  --chart-5: oklch(0.32 0.11 27);
+  --sidebar: oklch(0.125 0.03 22);
+  --sidebar-foreground: oklch(0.949 0.015 90.2);
+  --sidebar-primary: oklch(0.56 0.19 25.5);
+  --sidebar-primary-foreground: oklch(0.98 0.009 84.6);
+  --sidebar-accent: oklch(0.22 0.06 26);
+  --sidebar-accent-foreground: oklch(0.98 0.009 84.6);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.56 0.19 25.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  [data-slot="card-title"],
+  [data-slot="dialog-title"],
+  [data-slot="alert-dialog-title"] {
+    @apply font-heading;
+  }
+}
+/* ------------------------------------------------------------------
+   Mobile first / PWA
+   ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    /* Evita el "rebote" que recarga la página al arrastrar en la app instalada. */
+    overscroll-behavior-y: none;
+  }
+
+  /* En pantallas táctiles, controles de al menos 40px para tocarlos con el dedo. */
+  @media (pointer: coarse) {
+    [data-slot="button"][data-size="default"],
+    [data-slot="button"][data-size="lg"],
+    [data-slot="input"],
+    [data-slot="input-group"],
+    [data-slot="select-trigger"][data-size="default"],
+    [data-slot="toggle-group-item"],
+    [data-slot="dropdown-menu-item"],
+    [data-slot="dropdown-menu-checkbox-item"],
+    [data-slot="select-item"],
+    [data-slot="combobox-item"] {
+      min-height: 2.5rem;
+    }
+    [data-slot="button"][data-size="icon"],
+    [data-slot="button"][data-size="icon-sm"] {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+    }
+  }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -1,0 +1,115 @@
+# GissBela · Administración de productos
+
+Panel web para cargar **productos** y **marcas**. Es una aplicación 100% frontend
+(React) que usa **Supabase** como backend: base de datos, autenticación y
+almacenamiento de fotos.
+
+- Solo entran los usuarios habilitados como **administradores**. No hay registro público.
+- Precios en **guaraníes** (enteros, sin decimales): compra, minorista y mayorista.
+- Cada producto tiene nombre, descripción, marca, los tres precios, stock y una foto opcional.
+
+## Requisitos
+
+- Node.js 20 o superior
+- El archivo `.env` en la raíz (ver `.env.example`)
+
+| Variable | Para qué | ¿Llega al navegador? |
+|---|---|---|
+| `VITE_SUPABASE_URL` | URL del proyecto | Sí |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clave pública | Sí |
+| `SUPABASE_SECRET_KEY` | Scripts de administración | **No** |
+| `SUPABASE_BD` | Migraciones (conexión directa a Postgres) | **No** |
+
+> Vite solo expone las variables que empiezan con `VITE_`. Nunca le agregues
+> ese prefijo a la clave secreta ni a la conexión de la base. El `.env` está en
+> `.gitignore` y no se sube al repositorio.
+
+## Uso
+
+```powershell
+npm install
+npm run dev            # abre http://localhost:5173
+```
+
+### Crear un administrador
+
+```powershell
+npm run crear-admin
+```
+
+Pide email y contraseña (la contraseña no se muestra al escribirla). Si el email
+ya existe, lo habilita como administrador y ofrece cambiarle la contraseña.
+
+### Otros comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run build` | Compila para producción en `dist/` |
+| `npm run lint` | Revisa el código |
+| `npm run db:push -- --dry-run` | Muestra las migraciones pendientes sin aplicarlas |
+| `npm run db:push -- --yes` | Aplica las migraciones pendientes en Supabase |
+| `npm run db:types` | Regenera `src/lib/database.types.ts` desde la base |
+| `npm run probar-seguridad` | Prueba las reglas de acceso con usuarios temporales y borra todo al terminar |
+
+## Cambios en la base de datos
+
+1. Crear una migración nueva: `npx supabase migration new <nombre>`
+2. Escribir el SQL en el archivo creado en `supabase/migrations/`
+3. `npm run db:push -- --dry-run` y después `npm run db:push -- --yes`
+4. `npm run db:types` para actualizar los tipos
+5. `npm run probar-seguridad` si tocaste permisos
+
+## Seguridad
+
+- **RLS** activado en todas las tablas: solo quien figura en `administradores`
+  puede leer o modificar marcas y productos. Un usuario logueado que no es admin
+  ve la pantalla "Tu cuenta no tiene acceso".
+- `administradores` no se puede modificar desde el navegador: solo con la clave
+  secreta (`npm run crear-admin`).
+- Las fotos están en el bucket público `productos` (máx. 5 MB, JPG/PNG/WebP):
+  cualquiera con el enlace puede verlas, pero solo los admins pueden subir o borrar.
+  El navegador las achica a 1200 px y las convierte a WebP antes de subirlas.
+- No se puede borrar una marca que tenga productos.
+
+## Estructura
+
+```
+src/
+  auth/            sesión (AuthProvider) y rutas protegidas
+  components/      layout, diálogo de confirmación y componentes de shadcn/ui (ui/)
+  features/
+    marcas/        consultas y formulario de marcas
+    productos/     consultas, formulario, carga de fotos y campos numéricos
+  lib/             cliente de Supabase, tipos generados y formatos (₲)
+  pages/           Login, Productos, Marcas
+scripts/           crear-admin, db:push/db:types, prueba de seguridad
+supabase/
+  migrations/      esquema de la base (tablas, RLS, bucket)
+```
+
+## Tecnologías
+
+React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · React Router ·
+TanStack Query · React Hook Form + Zod · Supabase (Postgres, Auth, Storage).
+
+Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
+(se actualizan con `npx skills update`).
+
+## App instalable (PWA)
+
+- Se instala desde el navegador del celular ("Agregar a la pantalla de inicio") o desde la barra de direcciones en la computadora.
+- El service worker solo funciona en la versión compilada: `npm run build && npx vite preview`. En `npm run dev` no se registra.
+- Guarda la app (pantallas, estilos, fuentes) y las fotos de productos para que abra rápido y sin conexión. Los datos y la sesión **no** se guardan: siempre se piden a Supabase.
+- Cuando se publica una versión nueva, la app muestra un aviso con el botón "Actualizar".
+- Íconos en `public/`: `pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png` (Android) y `apple-touch-icon.png` (iPhone). Se generaron a partir de `logo-labios.png`.
+- Para instalarla en un celular hace falta servirla por **HTTPS** (o `localhost`). Con la app solo local, eso queda para cuando se publique.
+
+## Ventas y clientes
+
+- **Nueva venta** (`/ventas/nueva`): cliente con o sin nombre (se puede elegir uno guardado o escribir nombre y RUC/CI y, opcionalmente, guardarlo), precios minorista o mayorista (cada precio se puede modificar), descuento sobre el total, método de pago y notas. El borrador se guarda en el dispositivo hasta finalizar.
+- Al **finalizar**, la función `registrar_venta` (en la base, en una sola transacción) recalcula los totales, guarda una copia de los datos del cliente y de cada producto, y **descuenta el stock**. Si no alcanza, la venta se registra igual y el stock queda en 0.
+- **Anular** una venta (`anular_venta`) devuelve al stock exactamente lo que se había descontado.
+- Las ventas no se pueden crear, editar ni borrar directamente desde la API: solo con esas dos funciones (ambas exigen ser administrador).
+- **Comprobante**: se genera en el navegador como **PDF** (A5, con varias páginas si hace falta) o **imagen PNG**. En el celular se abre el menú de compartir (WhatsApp, etc.); en la computadora se descarga. Es un comprobante interno, **no es factura legal**.
+- Los datos del negocio que salen en el comprobante (teléfono, Instagram, dirección, mensaje final) se editan en `src/features/ventas/negocio.ts`.
+- `npm run probar-ventas` corre 33 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.

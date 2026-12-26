@@ -10,13 +10,19 @@ import {
   RotateCcwIcon,
   SearchIcon,
   ShoppingCartIcon,
+  StoreIcon,
   Trash2Icon,
+  TruckIcon,
   UserRoundCheckIcon,
 } from "lucide-react"
 
 import { useClientes, useGuardarCliente } from "@/features/clientes/api"
 import { NumeroInput } from "@/features/productos/NumeroInput"
-import { metodosPago, useRegistrarVenta } from "@/features/ventas/api"
+import {
+  metodosPago,
+  metodosPagoDisponibles,
+  useRegistrarVenta,
+} from "@/features/ventas/api"
 import {
   useCarrito,
   type ItemCarrito,
@@ -36,6 +42,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
+  FieldDescription,
   FieldGroup,
   FieldLabel,
   FieldTitle,
@@ -472,7 +479,7 @@ function SeccionCliente({
 
 export function NuevaVentaPage() {
   const carrito = useCarrito()
-  const { carrito: c, subtotal, total, unidades } = carrito
+  const { carrito: c, subtotal, costoEnvio, total, unidades } = carrito
   const registrar = useRegistrarVenta()
   const guardarCliente = useGuardarCliente()
   const navigate = useNavigate()
@@ -549,6 +556,9 @@ export function NuevaVentaPage() {
         clienteRucCi: c.conNombre && !clienteId ? ruc || null : null,
         descuento: c.descuento,
         notas: c.notas.trim() || null,
+        conEnvio: c.conEnvio,
+        costoEnvio,
+        direccionEnvio: c.direccionEnvio.trim() || null,
       })
       carrito.vaciar()
       toast.success("Venta registrada")
@@ -576,6 +586,14 @@ export function NuevaVentaPage() {
             )}
           >
             − {formatoGs(c.descuento)}
+          </dd>
+        </div>
+      )}
+      {c.conEnvio && (
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Envío</dt>
+          <dd className="tabular-nums">
+            {costoEnvio > 0 ? formatoGs(costoEnvio) : "Sin costo"}
           </dd>
         </div>
       )}
@@ -641,6 +659,69 @@ export function NuevaVentaPage() {
 
         <Card>
           <CardHeader>
+            <CardTitle>Entrega</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup className="gap-4">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                spacing={1}
+                value={c.conEnvio ? "envio" : "local"}
+                onValueChange={(v) =>
+                  v && carrito.envio({ conEnvio: v === "envio" })
+                }
+                aria-label="Forma de entrega"
+                className="w-full"
+              >
+                <ToggleGroupItem value="local" className="flex-1">
+                  <StoreIcon data-icon="inline-start" />
+                  Retira en el local
+                </ToggleGroupItem>
+                <ToggleGroupItem value="envio" className="flex-1">
+                  <TruckIcon data-icon="inline-start" />
+                  Envío
+                </ToggleGroupItem>
+              </ToggleGroup>
+              {c.conEnvio && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="venta-costo-envio">
+                      Costo del envío
+                    </FieldLabel>
+                    <NumeroInput
+                      id="venta-costo-envio"
+                      prefijo="₲"
+                      placeholder="0"
+                      value={c.costoEnvio || null}
+                      onChange={(v) => carrito.envio({ costoEnvio: v ?? 0 })}
+                    />
+                    <FieldDescription>
+                      Se suma al total. Dejalo en 0 si el envío es gratis.
+                    </FieldDescription>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="venta-direccion-envio">
+                      Dirección de entrega
+                    </FieldLabel>
+                    <Input
+                      id="venta-direccion-envio"
+                      maxLength={300}
+                      placeholder="Opcional (calle, barrio, ciudad)"
+                      value={c.direccionEnvio}
+                      onChange={(e) =>
+                        carrito.envio({ direccionEnvio: e.target.value })
+                      }
+                    />
+                  </Field>
+                </>
+              )}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Pago</CardTitle>
           </CardHeader>
           <CardContent>
@@ -659,16 +740,16 @@ export function NuevaVentaPage() {
                   aria-labelledby="venta-metodo"
                   className="flex-wrap"
                 >
-                  {Object.entries(metodosPago).map(([valor, etiqueta]) => (
+                  {metodosPagoDisponibles.map((valor) => (
                     <ToggleGroupItem key={valor} value={valor}>
-                      {etiqueta}
+                      {metodosPago[valor]}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </Field>
               <Field data-invalid={descuentoInvalido || undefined}>
                 <FieldLabel htmlFor="venta-descuento">
-                  Descuento sobre el total
+                  Descuento sobre los productos
                 </FieldLabel>
                 <NumeroInput
                   id="venta-descuento"
@@ -692,7 +773,7 @@ export function NuevaVentaPage() {
                   id="venta-notas"
                   rows={2}
                   maxLength={1000}
-                  placeholder="Opcional (ej. envío, seña, cambio de producto)"
+                  placeholder="Opcional (ej. seña, cambio de producto)"
                   value={c.notas}
                   onChange={(e) => carrito.notas(e.target.value)}
                 />

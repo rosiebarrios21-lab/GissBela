@@ -199,9 +199,12 @@ export type Database = {
           cliente_id: number | null
           cliente_nombre: string | null
           cliente_ruc_ci: string | null
+          con_envio: boolean
+          costo_envio: number
           creado_en: string
           creado_por: string | null
           descuento: number
+          direccion_envio: string | null
           estado: string
           id: number
           metodo_pago: string
@@ -216,9 +219,12 @@ export type Database = {
           cliente_id?: number | null
           cliente_nombre?: string | null
           cliente_ruc_ci?: string | null
+          con_envio?: boolean
+          costo_envio?: number
           creado_en?: string
           creado_por?: string | null
           descuento?: number
+          direccion_envio?: string | null
           estado?: string
           id?: never
           metodo_pago: string
@@ -232,9 +238,12 @@ export type Database = {
           cliente_id?: number | null
           cliente_nombre?: string | null
           cliente_ruc_ci?: string | null
+          con_envio?: boolean
+          costo_envio?: number
           creado_en?: string
           creado_por?: string | null
           descuento?: number
+          direccion_envio?: string | null
           estado?: string
           id?: never
           metodo_pago?: string
@@ -264,7 +273,10 @@ export type Database = {
           p_cliente_id?: number
           p_cliente_nombre?: string
           p_cliente_ruc_ci?: string
+          p_con_envio?: boolean
+          p_costo_envio?: number
           p_descuento?: number
+          p_direccion_envio?: string
           p_items: Json
           p_metodo_pago: string
           p_notas?: string

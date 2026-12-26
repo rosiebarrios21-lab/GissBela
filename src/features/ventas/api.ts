@@ -14,12 +14,20 @@ import {
   type VentaItem,
 } from "@/lib/supabase"
 
+/** Etiquetas de todos los metodos (incluye "tarjeta" para mostrar ventas viejas). */
 export const metodosPago: Record<MetodoPago, string> = {
   efectivo: "Efectivo",
   transferencia: "Transferencia",
   tarjeta: "Tarjeta",
   otro: "Otro",
 }
+
+/** Metodos que se ofrecen al cargar una venta nueva. */
+export const metodosPagoDisponibles: MetodoPago[] = [
+  "efectivo",
+  "transferencia",
+  "otro",
+]
 
 export const TAMANO_PAGINA_VENTAS = 20
 
@@ -162,6 +170,9 @@ export type NuevaVenta = {
   clienteRucCi: string | null
   descuento: number
   notas: string | null
+  conEnvio: boolean
+  costoEnvio: number
+  direccionEnvio: string | null
 }
 
 export function useRegistrarVenta() {
@@ -177,6 +188,11 @@ export function useRegistrarVenta() {
         p_cliente_ruc_ci: v.clienteRucCi ?? undefined,
         p_descuento: v.descuento,
         p_notas: v.notas ?? undefined,
+        p_con_envio: v.conEnvio,
+        p_costo_envio: v.conEnvio ? v.costoEnvio : 0,
+        p_direccion_envio: v.conEnvio
+          ? (v.direccionEnvio ?? undefined)
+          : undefined,
       })
       if (error) throw error
       return data

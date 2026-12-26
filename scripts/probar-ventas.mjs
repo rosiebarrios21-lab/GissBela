@@ -100,10 +100,17 @@ try {
     p_items: [{ producto_id: prodA.id, cantidad: 1, precio_unitario: 4000 }],
     p_tipo_precio: "mayorista",
     p_metodo_pago: "transferencia",
+    p_con_envio: true,
+    p_costo_envio: 15000,
+    p_direccion_envio: "  Barrio Prueba  ",
   })
   ventas.push(v2.data)
-  const { data: v2d } = await admin.from("ventas").select("cliente_nombre,cliente_ruc_ci,total").eq("id", v2.data).single()
-  check("venta sin nombre", v2d.cliente_nombre === null && v2d.cliente_ruc_ci === null && v2d.total === 4000)
+  const { data: v2d } = await admin.from("ventas").select("cliente_nombre,cliente_ruc_ci,total,con_envio,costo_envio,direccion_envio").eq("id", v2.data).single()
+  check("venta sin nombre", v2d.cliente_nombre === null && v2d.cliente_ruc_ci === null)
+  check("envio se suma al total", v2d.con_envio && v2d.costo_envio === 15000 && v2d.total === 4000 + 15000, String(v2d.total))
+  check("direccion de envio guardada", v2d.direccion_envio === "Barrio Prueba")
+  const { data: v1e } = await admin.from("ventas").select("con_envio,costo_envio").eq("id", v1.data).single()
+  check("sin envio el costo es 0", v1e.con_envio === false && v1e.costo_envio === 0)
 
   // --- validaciones
   const e1 = await venta(admin, { p_descuento: 999999999 })
@@ -114,6 +121,8 @@ try {
   check("venta vacia rechazada", !!e3.error)
   const e4 = await admin.rpc("registrar_venta", { p_items: [{ ...items[0], cantidad: 0 }], p_tipo_precio: "minorista", p_metodo_pago: "efectivo" })
   check("cantidad 0 rechazada", !!e4.error)
+  const e6 = await venta(admin, { p_con_envio: true, p_costo_envio: -1 })
+  check("costo de envio negativo rechazado", !!e6.error, e6.error?.message)
   const e5 = await venta(admin, { p_metodo_pago: "bitcoin" })
   check("metodo de pago invalido rechazado", !!e5.error)
 

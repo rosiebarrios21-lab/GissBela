@@ -37,6 +37,9 @@ export type Carrito = {
   descuento: number
   metodoPago: MetodoPago
   notas: string
+  conEnvio: boolean
+  costoEnvio: number
+  direccionEnvio: string
 }
 
 const CLAVE = "gissbela:carrito:v1"
@@ -49,6 +52,9 @@ export const carritoVacio: Carrito = {
   descuento: 0,
   metodoPago: "efectivo",
   notas: "",
+  conEnvio: false,
+  costoEnvio: 0,
+  direccionEnvio: "",
 }
 
 function leer(): Carrito {
@@ -60,6 +66,9 @@ function leer(): Carrito {
       ...carritoVacio,
       ...c,
       cliente: { ...carritoVacio.cliente, ...c.cliente },
+      // "Tarjeta" ya no se ofrece: un borrador viejo vuelve a efectivo.
+      metodoPago:
+        c.metodoPago === "tarjeta" ? "efectivo" : (c.metodoPago ?? "efectivo"),
     }
   } catch {
     return carritoVacio
@@ -177,6 +186,13 @@ export function useCarrito() {
       notas(n: string) {
         setCarrito((c) => ({ ...c, notas: n }))
       },
+      envio(
+        cambios: Partial<
+          Pick<Carrito, "conEnvio" | "costoEnvio" | "direccionEnvio">
+        >
+      ) {
+        setCarrito((c) => ({ ...c, ...cambios }))
+      },
       vaciar() {
         setCarrito(carritoVacio)
       },
@@ -185,8 +201,9 @@ export function useCarrito() {
   )
 
   const subtotal = carrito.items.reduce((s, i) => s + i.cantidad * i.precio, 0)
-  const total = Math.max(0, subtotal - carrito.descuento)
+  const costoEnvio = carrito.conEnvio ? carrito.costoEnvio : 0
+  const total = Math.max(0, subtotal - carrito.descuento) + costoEnvio
   const unidades = carrito.items.reduce((s, i) => s + i.cantidad, 0)
 
-  return { carrito, ...acciones, subtotal, total, unidades }
+  return { carrito, ...acciones, subtotal, costoEnvio, total, unidades }
 }

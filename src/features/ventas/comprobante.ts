@@ -227,6 +227,8 @@ function dibujarComprobante(
     gs(v.subtotal)
   )
   if (v.descuento > 0) filaTotal("Descuento", `- ${gs(v.descuento)}`)
+  if (v.con_envio)
+    filaTotal("Envío", v.costo_envio > 0 ? gs(v.costo_envio) : "Sin costo")
   y += 4
   l.rect(xEtiqueta - 10, y, der - xEtiqueta + 10, 30, ROJO)
   l.texto("TOTAL", xEtiqueta, y + 19, {
@@ -252,6 +254,14 @@ function dibujarComprobante(
     }
   )
   y += 12
+  const entrega = v.con_envio
+    ? `Entrega: envío${v.direccion_envio ? ` a ${v.direccion_envio}` : ""}`
+    : "Entrega: retira en el local"
+  for (const linea of partirTexto(l, entrega, 8.5, W - 2 * M)) {
+    y = l.asegurarEspacio(y, 12)
+    l.texto(linea, M, y, { tam: 8.5, color: SUAVE })
+    y += 12
+  }
   if (v.notas) {
     for (const linea of partirTexto(l, `Notas: ${v.notas}`, 8.5, W - 2 * M)) {
       y = l.asegurarEspacio(y, 12)

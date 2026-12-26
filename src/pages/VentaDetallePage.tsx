@@ -327,6 +327,17 @@ export function VentaDetallePage() {
                     <dd className="tabular-nums">{formatoGs(v.descuento)}</dd>
                   </>
                 )}
+                <dt className="text-muted-foreground">Entrega</dt>
+                <dd>
+                  {v.con_envio
+                    ? `Envío · ${v.costo_envio > 0 ? formatoGs(v.costo_envio) : "sin costo"}`
+                    : "Retira en el local"}
+                  {v.con_envio && v.direccion_envio && (
+                    <span className="block text-muted-foreground">
+                      {v.direccion_envio}
+                    </span>
+                  )}
+                </dd>
                 <dt className="text-muted-foreground">Total</dt>
                 <dd className="font-heading text-lg font-bold tabular-nums">
                   {formatoGs(v.total)}

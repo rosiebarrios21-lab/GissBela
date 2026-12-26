@@ -106,10 +106,10 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 
 ## Ventas y clientes
 
-- **Nueva venta** (`/ventas/nueva`): cliente con o sin nombre (se puede elegir uno guardado o escribir nombre y RUC/CI y, opcionalmente, guardarlo), precios minorista o mayorista (cada precio se puede modificar), descuento sobre el total, método de pago y notas. El borrador se guarda en el dispositivo hasta finalizar.
+- **Nueva venta** (`/ventas/nueva`): entrega (retira en el local o envío con costo adicional y dirección), cliente con o sin nombre (se puede elegir uno guardado o escribir nombre y RUC/CI y, opcionalmente, guardarlo), precios minorista o mayorista (cada precio se puede modificar), descuento sobre el total, método de pago y notas. El borrador se guarda en el dispositivo hasta finalizar.
 - Al **finalizar**, la función `registrar_venta` (en la base, en una sola transacción) recalcula los totales, guarda una copia de los datos del cliente y de cada producto, y **descuenta el stock**. Si no alcanza, la venta se registra igual y el stock queda en 0.
 - **Anular** una venta (`anular_venta`) devuelve al stock exactamente lo que se había descontado.
 - Las ventas no se pueden crear, editar ni borrar directamente desde la API: solo con esas dos funciones (ambas exigen ser administrador).
 - **Comprobante**: se genera en el navegador como **PDF** (A5, con varias páginas si hace falta) o **imagen PNG**. En el celular se abre el menú de compartir (WhatsApp, etc.); en la computadora se descarga. Es un comprobante interno, **no es factura legal**.
 - Los datos del negocio que salen en el comprobante (teléfono, Instagram, dirección, mensaje final) se editan en `src/features/ventas/negocio.ts`.
-- `npm run probar-ventas` corre 33 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.
+- `npm run probar-ventas` corre 37 pruebas de seguridad y lógica con datos propios que después borra. Ojo: cada corrida usa números de comprobante, así que después de tener ventas reales va a dejar saltos en la numeración.

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { BotonInstalar } from "@/pwa/InstalarApp"
 
 const esquema = z.object({
   email: z.email("Ingresá un email válido"),
@@ -130,6 +131,7 @@ export function LoginPage() {
           </form>
         </CardContent>
       </Card>
+      <BotonInstalar variant="ghost" />
     </div>
   )
 }

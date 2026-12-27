@@ -530,7 +530,7 @@ function ProductoForm({
               <FieldError>{errorFoto}</FieldError>
             ) : (
               <FieldDescription>
-                JPG, PNG o WebP de hasta 2 MB. Se optimiza a 300 KB como máximo
+                JPG, PNG o WebP de hasta 4 MB. Se optimiza a 300 KB como máximo
                 antes de guardarla.
               </FieldDescription>
             )}

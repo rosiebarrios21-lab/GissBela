@@ -345,6 +345,34 @@ export type Database = {
           },
         ]
       }
+      ventas_anteriores: {
+        Row: {
+          costo: number
+          creado_en: string
+          descripcion: string
+          id: number
+          vendido: number
+          ventas: number
+        }
+        ComputedFields: never
+        Insert: {
+          costo: number
+          creado_en?: string
+          descripcion: string
+          id?: never
+          vendido: number
+          ventas: number
+        }
+        Update: {
+          costo?: number
+          creado_en?: string
+          descripcion?: string
+          id?: never
+          vendido?: number
+          ventas?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

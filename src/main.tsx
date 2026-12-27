@@ -6,6 +6,7 @@ import "./index.css"
 import App from "./App.tsx"
 import { AuthProvider } from "@/auth/AuthProvider"
 import { AvisosPwa } from "@/pwa/AvisosPwa"
+import { AyudaInstalarIOS } from "@/pwa/InstalarApp"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -27,6 +28,7 @@ createRoot(document.getElementById("root")!).render(
         </AuthProvider>
         <Toaster richColors position="top-center" />
         <AvisosPwa />
+        <AyudaInstalarIOS />
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>

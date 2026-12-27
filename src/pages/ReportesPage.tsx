@@ -39,7 +39,16 @@ type Resumen = {
   costo: number
   ganancia: number
   envios: number
+  /** Parte que viene de ventas anteriores a la app (ya sumada arriba) */
+  anteriores: { ventas: number; vendido: number; ganancia: number }
   top: Top[]
+}
+/** Totales registrados antes de usar la app (tabla ventas_anteriores) */
+type Anterior = {
+  descripcion: string
+  ventas: number
+  vendido: number
+  ganancia: number
 }
 type Dia = { dia: string; ventas: number; vendido: number; ganancia: number }
 type Reporte = {
@@ -47,6 +56,7 @@ type Reporte = {
   por_producto: boolean
   periodos: Record<Periodo, Resumen> & { rango?: Resumen }
   dias: Dia[]
+  anteriores: Anterior[]
 }
 
 const PERIODOS = ["hoy", "semana", "mes", "total"] as const
@@ -140,6 +150,8 @@ export function ReportesPage() {
     Number(filtros.entrega !== "todos") +
     Number(filtros.marca !== "todos") +
     Number(filtros.categoria !== "todos")
+  // Filtros que no se pueden aplicar a las ventas anteriores (son un total)
+  const hayFiltrosDeVenta = activos > 0
   const textoRango = hayRango
     ? filtros.desde && filtros.hasta
       ? `${fechaCorta(filtros.desde)} – ${fechaCorta(filtros.hasta)}`
@@ -281,6 +293,12 @@ export function ReportesPage() {
               }}
             />
           </div>
+        )}
+        {hayFiltrosDeVenta && (data?.anteriores.length ?? 0) > 0 && (
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            Con filtros de pago, precio, entrega, marca o categoría no se
+            cuentan las ventas anteriores a la app (solo se tiene su total).
+          </p>
         )}
         {data?.por_producto && (
           <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
@@ -493,6 +511,17 @@ function Detalle({ titulo, r }: { titulo: string; r: Resumen }) {
               {formatoGs(Math.round(r.vendido / r.ventas))}
             </Dato>
           </dl>
+
+          {r.anteriores.ventas > 0 && (
+            <p className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              Incluye las ventas anteriores a la app:{" "}
+              {formatoMiles(r.anteriores.ventas)} ventas,{" "}
+              {formatoGs(r.anteriores.vendido)} vendido y{" "}
+              {formatoGs(r.anteriores.ganancia)} de ganancia. Solo se suman al
+              total: no aparecen en los otros períodos, en el gráfico ni en “Más
+              vendidos”.
+            </p>
+          )}
 
           {r.envios > 0 && (
             <p className="text-xs text-muted-foreground">

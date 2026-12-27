@@ -68,7 +68,7 @@ ya existe, lo habilita como administrador y ofrece cambiarle la contraseña.
   secreta (`npm run crear-admin`).
 - Las fotos están en el bucket público `productos` (JPG/PNG/WebP, **300 KB como máximo**):
   cualquiera con el enlace puede verlas, pero solo los admins pueden subir o borrar.
-  Se aceptan fotos de hasta **2 MB**: el navegador las achica a 1200 px, las convierte a
+  Se aceptan fotos de hasta **4 MB**: el navegador las achica a 1200 px, las convierte a
   WebP y baja la calidad (y si hace falta el tamaño) hasta que pesen 300 KB o menos
   (`src/features/productos/optimizarFoto.ts`). También se descartan los datos EXIF.
 - No se puede borrar una marca que tenga productos.
@@ -143,6 +143,12 @@ Los *skills* de Supabase y shadcn para Claude Code están en `.claude/skills/`
 - **Reportes** (`/reportes`) muestra lo vendido, el costo y la ganancia (o pérdida) de **hoy**, los **últimos 7 días**, **este mes** y el **total**, con ticket promedio, los 5 productos más vendidos del período y un gráfico de lo vendido por día (últimos 30 días, también como tabla).
 - **Vendido** = productos menos descuentos (el envío se muestra aparte). **Ganancia** = vendido menos el precio de compra. Las ventas anuladas no cuentan. Se usa la hora de Paraguay.
 - Cada línea de venta guarda `costo_unitario` (el precio de compra al momento de vender), así que cambiar después el precio de compra no altera los reportes. Lo calcula la función `public.reporte_ventas()` (solo administradores).
+
+### Ventas anteriores a la app
+
+- La tabla `ventas_anteriores` guarda **totales** de ventas registradas antes de usar la app (cantidad de ventas, vendido y costo), como saldo inicial, sin fechas. Hoy tiene 119 ventas, ₲ 9.090.571 vendido y ₲ 4.105.916 de ganancia.
+- `reporte_ventas` los suma solo al período **Total** y sin filtros de pago, precio, entrega, marca ni categoría. No entran en Hoy, 7 días, Este mes, las fechas elegidas, el gráfico por día ni "Más vendidos"; la pantalla lo aclara.
+- Se cargan o corrigen solo con acceso a la base (administradores); no hay pantalla para editarlos.
 
 ## Filtros
 

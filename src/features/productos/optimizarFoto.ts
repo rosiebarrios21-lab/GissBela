@@ -1,5 +1,5 @@
 /**
- * Fotos de productos: se aceptan de hasta 2 MB y se guardan en Supabase con
+ * Fotos de productos: se aceptan de hasta 4 MB y se guardan en Supabase con
  * 300 KB como máximo (el bucket rechaza lo que pase de ese tamaño).
  *
  * La foto se achica a 1200 px de lado como máximo y se convierte a WebP (o JPG
@@ -9,7 +9,7 @@
  */
 
 export const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"]
-export const MAXIMO_ORIGINAL = 2 * 1024 * 1024 // 2 MB
+export const MAXIMO_ORIGINAL = 4 * 1024 * 1024 // 4 MB
 export const MAXIMO_GUARDADO = 300 * 1024 // 300 KB
 
 const LADO_MAXIMO = 1200

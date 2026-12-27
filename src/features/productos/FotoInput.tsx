@@ -34,7 +34,7 @@ export function FotoInput({ id, urlActual, value, onChange, onError }: Props) {
 
   const [optimizando, setOptimizando] = React.useState(false)
 
-  // Se optimiza al elegirla (hasta 2 MB -> 300 KB como maximo): la vista
+  // Se optimiza al elegirla (hasta 4 MB -> 300 KB como maximo): la vista
   // previa ya es la foto que se va a guardar.
   async function elegir(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]

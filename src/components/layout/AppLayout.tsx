@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router"
 import {
   ChartColumnIcon,
   ChevronsUpDownIcon,
+  DownloadIcon,
   LogOutIcon,
   MoonIcon,
   PackageIcon,
@@ -16,6 +17,7 @@ import {
 import { useAuth } from "@/auth/AuthProvider"
 import { MarcaGissBela } from "@/components/MarcaGissBela"
 import { useTheme } from "@/components/theme-provider"
+import { BotonInstalar, useInstalarApp } from "@/pwa/InstalarApp"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -68,6 +70,7 @@ function useDatosUsuario() {
 
 function OpcionesUsuario() {
   const { email, oscuro, setTheme, cerrarSesion } = useDatosUsuario()
+  const app = useInstalarApp()
   return (
     <>
       <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
@@ -77,6 +80,12 @@ function OpcionesUsuario() {
           {oscuro ? <SunIcon /> : <MoonIcon />}
           {oscuro ? "Tema claro" : "Tema oscuro"}
         </DropdownMenuItem>
+        {app.visible && (
+          <DropdownMenuItem onSelect={() => void app.instalar()}>
+            <DownloadIcon />
+            Instalar app
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={cerrarSesion}>
           <LogOutIcon />
           Cerrar sesión
@@ -270,8 +279,11 @@ export function AppLayout() {
             <h1 className="font-heading text-lg font-semibold tracking-wide md:text-base">
               {titulo}
             </h1>
-            <div className="ml-auto md:hidden">
-              <MenuUsuarioMovil />
+            <div className="ml-auto flex items-center gap-2">
+              <BotonInstalar />
+              <div className="md:hidden">
+                <MenuUsuarioMovil />
+              </div>
             </div>
           </div>
         </header>

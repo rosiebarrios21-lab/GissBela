@@ -177,7 +177,7 @@ function TarjetaProducto({
   onEliminar: () => void
 }) {
   return (
-    <li className="relative flex gap-3 rounded-xl border bg-card p-3 transition-colors active:bg-muted/60">
+    <li className="relative flex flex-wrap gap-3 rounded-xl border bg-card p-3 transition-colors active:bg-muted/60">
       <Miniatura p={p} className="size-16 rounded-lg" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 pr-8">
         <button
@@ -191,27 +191,28 @@ function TarjetaProducto({
           <Badge variant="secondary">{p.marca?.nombre}</Badge>
           <CeldaStock stock={p.stock} />
         </div>
-        <dl className="grid grid-cols-3 gap-2 text-xs whitespace-nowrap">
-          <div>
-            <dt className="text-muted-foreground">Minorista</dt>
-            <dd className="text-sm font-semibold tabular-nums">
-              {formatoGs(p.precio_minorista)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Mayorista</dt>
-            <dd className="text-sm tabular-nums">
-              {formatoGs(p.precio_mayorista)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Margen</dt>
-            <dd className="text-sm tabular-nums">
-              <CeldaMargen p={p} />
-            </dd>
-          </div>
-        </dl>
       </div>
+      {/* A todo el ancho de la tarjeta: al lado de la foto los precios se encimaban. */}
+      <dl className="grid w-full grid-cols-[repeat(3,minmax(max-content,1fr))] gap-x-3 text-xs whitespace-nowrap">
+        <div>
+          <dt className="text-muted-foreground">Minorista</dt>
+          <dd className="text-sm font-semibold tabular-nums">
+            {formatoGs(p.precio_minorista)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Mayorista</dt>
+          <dd className="text-sm tabular-nums">
+            {formatoGs(p.precio_mayorista)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Margen</dt>
+          <dd className="text-sm tabular-nums">
+            <CeldaMargen p={p} />
+          </dd>
+        </div>
+      </dl>
       {/* Por encima del área tocable de la tarjeta */}
       <div className="absolute top-2 right-2 z-10">
         <AccionesProducto p={p} onEditar={onEditar} onEliminar={onEliminar} />

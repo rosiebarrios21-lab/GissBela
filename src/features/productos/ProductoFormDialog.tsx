@@ -15,6 +15,7 @@ import {
 import { FotoInput } from "@/features/productos/FotoInput"
 import { NumeroInput } from "@/features/productos/NumeroInput"
 import { categorias, valoresCategoria } from "@/features/productos/categorias"
+import { useEsTactil } from "@/hooks/use-tactil"
 import { mensajeDeError } from "@/lib/formato"
 import { urlFoto } from "@/lib/supabase"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -44,6 +45,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import {
   Select,
   SelectContent,
@@ -159,6 +161,13 @@ export function ProductoFormDialog({ open, onOpenChange, producto }: Props) {
         onOpenAutoFocus={(e) => {
           if (window.matchMedia("(pointer: coarse)").matches) e.preventDefault()
         }}
+        // Con la lista de marcas abierta, Escape cierra la lista y no el formulario.
+        onEscapeKeyDown={(e) => {
+          if (
+            document.querySelector('[data-slot="combobox-content"][data-open]')
+          )
+            e.preventDefault()
+        }}
       >
         {/* El contenido se monta al abrir: el formulario arranca siempre limpio. */}
         <ProductoForm
@@ -181,6 +190,7 @@ function ProductoForm({
   onCerrar: () => void
 }) {
   const { data: marcas = [] } = useMarcas()
+  const esTactil = useEsTactil()
   const [foto, setFoto] = React.useState<CambioFoto>({ tipo: "mantener" })
   const [errorFoto, setErrorFoto] = React.useState<string | null>(null)
   const [nuevaMarcaAbierta, setNuevaMarcaAbierta] = React.useState(false)
@@ -285,33 +295,53 @@ function ProductoForm({
                 <Field data-invalid={fieldState.invalid || undefined}>
                   <FieldLabel htmlFor="producto-marca">Marca</FieldLabel>
                   <div className="flex gap-2">
-                    <Combobox
-                      items={marcas}
-                      value={seleccionada}
-                      onValueChange={(m) => field.onChange(m?.id ?? null)}
-                      itemToStringLabel={(m) => m.nombre}
-                      isItemEqualToValue={(a, b) => a.id === b.id}
-                    >
-                      <ComboboxInput
+                    {esTactil ? (
+                      <NativeSelect
                         id="producto-marca"
                         className="flex-1"
-                        placeholder="Buscar marca..."
                         aria-invalid={fieldState.invalid}
+                        value={seleccionada?.id ?? ""}
+                        onChange={(e) => field.onChange(Number(e.target.value))}
                         onBlur={field.onBlur}
-                      />
-                      <ComboboxContent>
-                        <ComboboxEmpty>
-                          No hay marcas con ese nombre.
-                        </ComboboxEmpty>
-                        <ComboboxList>
-                          {(m: (typeof marcas)[number]) => (
-                            <ComboboxItem key={m.id} value={m}>
-                              {m.nombre}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
+                      >
+                        <option value="" disabled>
+                          Elegí una marca
+                        </option>
+                        {marcas.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.nombre}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    ) : (
+                      <Combobox
+                        items={marcas}
+                        value={seleccionada}
+                        onValueChange={(m) => field.onChange(m?.id ?? null)}
+                        itemToStringLabel={(m) => m.nombre}
+                        isItemEqualToValue={(a, b) => a.id === b.id}
+                      >
+                        <ComboboxInput
+                          id="producto-marca"
+                          className="flex-1"
+                          placeholder="Buscar marca..."
+                          aria-invalid={fieldState.invalid}
+                          onBlur={field.onBlur}
+                        />
+                        <ComboboxContent>
+                          <ComboboxEmpty>
+                            No hay marcas con ese nombre.
+                          </ComboboxEmpty>
+                          <ComboboxList>
+                            {(m: (typeof marcas)[number]) => (
+                              <ComboboxItem key={m.id} value={m}>
+                                {m.nombre}
+                              </ComboboxItem>
+                            )}
+                          </ComboboxList>
+                        </ComboboxContent>
+                      </Combobox>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
@@ -333,25 +363,41 @@ function ProductoForm({
             render={({ field }) => (
               <Field>
                 <FieldLabel htmlFor="producto-categoria">Categoría</FieldLabel>
-                <Select
-                  value={field.value ?? "ninguna"}
-                  onValueChange={(v) =>
-                    field.onChange(v === "ninguna" ? null : v)
-                  }
-                >
-                  <SelectTrigger id="producto-categoria" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ninguna">Sin categoría</SelectItem>
+                {esTactil ? (
+                  <NativeSelect
+                    id="producto-categoria"
+                    value={field.value ?? ""}
+                    onChange={(e) => field.onChange(e.target.value || null)}
+                    onBlur={field.onBlur}
+                  >
+                    <option value="">Sin categoría</option>
                     {categorias.map((c) => (
-                      <SelectItem key={c.valor} value={c.valor}>
-                        <c.icono />
+                      <option key={c.valor} value={c.valor}>
                         {c.nombre}
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </NativeSelect>
+                ) : (
+                  <Select
+                    value={field.value ?? "ninguna"}
+                    onValueChange={(v) =>
+                      field.onChange(v === "ninguna" ? null : v)
+                    }
+                  >
+                    <SelectTrigger id="producto-categoria" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ninguna">Sin categoría</SelectItem>
+                      {categorias.map((c) => (
+                        <SelectItem key={c.valor} value={c.valor}>
+                          <c.icono />
+                          {c.nombre}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <FieldDescription>
                   Sirve para filtrar el catálogo por tipo de producto.
                 </FieldDescription>

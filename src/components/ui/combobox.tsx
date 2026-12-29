@@ -107,7 +107,13 @@ function ComboboxContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        className="isolate z-50"
+        // pointer-events-auto: los dialogos modales de Radix los desactivan en el
+        // body y, sin esto, los clics atraviesan la lista.
+        className="pointer-events-auto isolate z-50"
+        // El bloqueo de scroll de esos dialogos escucha en document: si el
+        // evento llega hasta ahi, la lista no se desplaza.
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
